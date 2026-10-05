@@ -1,0 +1,140 @@
+
+Documentation Feedback ~ Deliverable #2
+Software Requirements Specification
+Initial Development Schedule
+CMSI 4071 Fall 2026
+=======================================
+
+COMPONENT BREAKDOWN:
+   Assessment: POOR TO FAIR
+      The component breakdown is the weakest section relative to the
+      requirements guidance. Only two subsystems are identified:
+         * Terminal Autocomplete Subsystem
+         * SLM Helper
+      While these are reasonable high-level components, the document does not
+      provide sufficient decomposition of the system into smaller
+      responsibility areas. Important subsystems can be inferred from the
+      functional requirements but are not explicitly defined.
+   Missing Components
+      Several logical components appear in the requirements but are not
+      represented in the decomposition:
+         * Database/Storage subsystem
+         * Shell Integration subsystem
+         * Configuration subsystem
+         * Command Explanation subsystem
+         * Suggestion Display subsystem
+         * Error Logging subsystem
+      As a result, the architecture cannot be easily traced from components
+      to requirements.
+   Suggestions for Improvement
+         * Expand the subsystem hierarchy to include separate components for
+            shell integration, data storage, suggestion generation,
+            explanation generation, configuration management, and logging.
+         * Define interfaces and data flow between the Terminal Autocomplete
+            subsystem and the SLM Helper subsystem so that responsibilities
+            are clearly separated.
+
+FUNCTIONAL REQUIREMENTS:
+   Assessment: GOOD
+      The functional requirements cover many of the core user-facing
+      capabilities required for a minimum viable product. Important behavior
+      is specified for:
+         * Local storage
+         * Shell integration
+         * Suggestion display
+         * Command explanation
+         * Configuration management
+         * Error handling
+      Most of the mandatory requirements are testable and written using
+      appropriate requirement language.
+   Strengths
+      * Requirements are generally concise and understandable.
+      * Privacy expectations are clearly stated.
+      * Error-handling behavior is identified.
+      * User configuration is supported.
+      * Command safety warnings are included.
+   Gaps
+      * Security requirements are largely absent.
+      * No requirements define installation or update behavior.
+      * No requirements define user help beyond a single help command.
+      * Requirements do not address backup, recovery, or corruption of local
+         data.
+      * Requirement numbering is not organized by component.
+   Suggestions for Improvement
+      * Add requirements covering installation, upgrades, configuration
+         validation, recovery from corrupted databases, and migration of user
+         settings.
+      * Add security and privacy requirements defining access controls,
+         protection of stored history, and handling of sensitive command
+         information.
+
+PERFORMANCE REQUIREMENTS:
+   Assessment: FAIR
+      The document contains a small number of performance requirements. The
+      primary measurable requirement is that suggestions and translations
+      should be returned within three seconds and preferably within one
+      second.
+   Strengths
+      * The response-time requirement is measurable.
+      * Performance expectations are easy to understand.
+   Gaps
+      The section lacks many common performance metrics, such as:
+         * Startup time
+         * Memory consumption
+         * CPU utilization
+         * Database performance
+         * Scalability
+         * Reliability
+         * Availability
+         * Model-loading performance
+         * Storage consumption
+   Suggestions for Improvement
+         * Add resource-utilization requirements specifying acceptable RAM,
+            CPU, storage, and model-loading limits during operation.
+         * Add reliability requirements such as maximum crash rates, successful
+            startup rates, and acceptable behavior when the SLM becomes
+            unavailable.
+
+ENVIRONMENT REQUIREMENTS:
+   Assessment: GOOD
+      The environmental requirements are brief but generally adequate for a
+      project of this scope. The document identifies required operating
+      systems, shell environment, hardware architecture, storage, and memory
+      requirements.
+   Strengths
+      * Hardware requirements are explicitly defined.
+      * Supported operating-system families are identified.
+      * The shell dependency is clearly stated.
+   Gaps
+      * Specific operating-system versions are not defined.
+      * Rust toolchain requirements are not documented.
+      * Model deployment requirements are not described.
+      * Development environment requirements are absent.
+      * Testing environment requirements are absent.
+   Suggestions for Improvement
+      * Define minimum supported versions of macOS, Ubuntu/Debian, Rust,
+         SQLite, and any machine-learning libraries used by the system.
+      * Add separate development and testing environment requirements,
+         including compiler versions, build tools, and test platforms.
+
+OVERALL ASSESSMENT:
+   Category                          Points
+   Component Breakdown                 1/1
+   Functional Requirements             3/4
+   Performance Requirements          1.5/2
+   Environment Requirements            1/1
+                                     =====
+   Subtotal                          6.5/8
+   Preliminary Schedule                2/2  REALLY nice Gantt chart!
+   ------------------------------------------------------
+   Total Percentage:   8.5/10 = 85% which is a B on this assignment
+
+OVERALL ASSESSMENT:
+   This document successfully captures the core functionality of AWA and
+   communicates the intended behavior of the product. However, it is much
+   closer to a lightweight Agile requirements document than a traditional
+   Waterfall SRS.  This hybrid structure is OK to do, but you need to make
+   sure that you can verify all the requirements, however you specify them.
+   Since you are using waterfall-style numbering, you should make sure NOT
+   to number statements with "should" or "will" as the operative word ~
+   ONLY "shall" statements get numbers.
