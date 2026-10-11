@@ -1,0 +1,62 @@
+
+Essay Feedback
+Homework Assignment #1
+CMSI 4071 Fall 2026
+======================
+
+SUMMARY:
+   The essay provides an accurate and comprehensive synopsis of the article.
+      It clearly explains important points such as the purpose of the
+      research and the concept of swarm robotics, the experimental scenario
+      in which robots had to discover the proper task sequence without prior
+      knowledge, and the key finding that planning emerged from collective
+      interactions rather than from a centralized controller.
+   The summary demonstrates a solid understanding of both the research
+      objectives and results.
+
+RELATION TO S/W ENGINEERING
+   The essay excels at connecting the article to software engineering concepts.
+      The discussion goes well beyond simple comparisons and demonstrates
+      meaningful understanding of software design principles.
+   The use of the team's own senior project as a concrete software engineering
+      example is particularly effective because it demonstrates application of
+      course concepts to a real development effort.
+
+THOUGHTS/OPINIONS
+   The essay includes significant original analysis and interpretation rather
+      than simply restating article content.  Notable examples include the
+      discussion of emergent behavior and why understanding components
+      individually does not guarantee system reliability, and the commentary
+      on software engineering responsibilities and ethics.
+      These sections demonstrate thoughtful engagement with the material.
+   One minor deduction: While you clearly present your viewpoints, those
+      opinions are sometimes written in an analytical tone rather than as
+      explicit personal reflections about how the article changed or
+      influenced your perspective as software engineers would strengthen
+      this category.
+
+SPELLING/GRAMMAR
+   The paper is generally well written and understandable, with a logical
+      flow and clear organization.  Areas for improvement include:
+      * Several awkward or repetitive phrases such as "would be able to be"
+         and "should be able to correctly and properly be able to."
+      * Occasional word-choice and sentence-construction issues that reduce
+         readability.
+      * A few grammatical inconsistencies and unnecessarily long sentences.
+      * Minor formatting and punctuation issues.
+   None of these problems significantly affect comprehension, but they are
+      noticeable throughout the essay.
+
+OVERALL ASSESSMENT:
+   Category                          Points
+   Summary of article                  30
+   Relation to S/W engineering         30
+   Thoughts/opinions presented         29
+   Spelling/Grammar                     8
+                                     -----
+   Subtotal                            97
+   ------------------------------------------------------------
+   Total Percentage:   97 out of 100 = 97% which is an A-plus
+
+
+
