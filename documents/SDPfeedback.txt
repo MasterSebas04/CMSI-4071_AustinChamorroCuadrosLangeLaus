@@ -1,0 +1,109 @@
+
+Documentation Feedback ~ Deliverable #3
+Software Development Plan [SDP]
+CMSI 4071 Fall 2026
+=======================================
+
+INTRODUCTION/DELIVERABLES SECTION:
+   Assessment: Complete
+      Strengths
+         • Deliverables are clearly identified with dates and expected
+           content.
+         • Major course milestones are included, including proposal,
+           SRS, SDP, architecture, detailed design, demonstrations,
+           testing, documentation, final delivery, and status reports.
+         • Each deliverable contains a meaningful description of what
+           must be produced.
+         • Deliverables align well with overall project milestones.
+      Areas for Improvement
+         • Acceptance criteria are not specified.
+         • Ownership of major deliverables is not explicitly assigned.
+      Suggestions
+         1. Add acceptance criteria for each major deliverable so that
+            completion can be objectively verified.
+         2. Add a responsible individual or lead reviewer for every
+            deliverable to strengthen accountability.
+
+PROJECT RESOURCES SECTION:
+   Assessment: Complete
+      Strengths
+         • Hardware and software resources are separated into clear
+           subsections.
+         • Hardware requirements include development systems, GPU
+           servers, and end-user systems.
+         • Software resources identify operating systems, languages,
+           frameworks, databases, testing tools, and version control
+           tools.
+         • Resource descriptions explain how resources will be used.
+      Areas for Improvement
+         • One critical dependency remains unspecified: the local SLM
+           inference library is still "to be confirmed."
+         • Personnel resources and workload assumptions are not
+           discussed.
+      Suggestions
+         1. Specify the planned inference library and minimum supported
+            version, or identify candidate alternatives.
+         2. Add personnel effort estimates or expected workload
+            allocations for major tasks and milestones.
+
+PROJECT ORGANIZATION SECTION:
+   Assessment: Mostly Complete
+      Strengths
+         • Team member responsibilities are clearly assigned.
+         • Technical ownership is distributed across the project.
+         • Shared responsibilities for documentation, testing, and
+           presentations are identified.
+      Areas for Improvement
+         • No organizational hierarchy or reporting structure is shown.
+         • Several assignments in the task/resource table do not match
+           the responsibilities assigned in the organization section.
+           For example, Quinn is assigned command explanations in the
+           task table while Diego is assigned that role in the
+           organization section. Similar inconsistencies exist in other
+           task assignments.
+      Suggestions
+         1. Add a simple organization chart showing project leadership,
+            communication paths, and reporting relationships.
+         2. Reconcile the organization section and task/resource table
+            so personnel assignments are consistent throughout the SDP.
+
+PROJECT SCHEDULE SECTION:
+   Assessment: Complete
+      Strengths
+         • The schedule identifies major phases and milestone dates.
+         • Parallel development of the application and language model
+           is described clearly.
+         • A task/resource table links activities, resources, tools,
+           and personnel.
+         • The overall sequencing of project work is reasonable and
+           supports project objectives.
+      Areas for Improvement
+         • The document describes a Gantt chart but the chart itself is
+           not present in the submitted pages.
+         • Task dependencies and critical-path activities are not
+           explicitly identified.
+      Suggestions
+         1. Include an actual graphical Gantt chart showing task
+            durations, overlaps, milestones, and dependencies.
+         2. Identify critical-path tasks and schedule slack to improve
+            schedule risk assessment.
+
+OVERALL ASSESSMENT:
+   Category                          Points
+   Project Deliverables                1
+   Project Resources                   1
+   Project Organization                0.5
+   Project Schedule                    2
+                                     =====
+   Subtotal                            4.5
+   ------------------------------------------------------
+   Total Percentage:   4.5/5 = 90% which is an A-minus
+
+   The SDP substantially satisfies the expectations for a Software
+      Development Plan. The Deliverables, Resources, and Schedule sections
+      are particularly strong and contain useful detail.  The largest
+      weakness is the Project Organization section, where task assignments
+      are not completely consistent with the responsibility assignments
+      elsewhere in the document.
+
+   Final Score: 4.5 / 5.0 points
