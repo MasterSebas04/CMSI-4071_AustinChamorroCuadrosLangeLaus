@@ -15,6 +15,47 @@ typeset -g GHOST_FD=""             # read end of the worker pipe
 typeset -g GHOST_PID=""            # current worker pid
 typeset -g GHOST_MINLEN=2          # don't suggest under this many chars
 
+# --- man page flags --------------------------------------------------------
+# Print "flag<TAB>description" for each option documented in a man page.
+_ghost_man_flags() {
+  MANWIDTH=200 man "$1" 2>/dev/null | col -bx | awk '
+    /^ {3,8}-/ {                         # indented line starting with a flag
+      if (flag != "") print flag "\t" desc
+      line = $0; sub(/^ +/, "", line)
+      if (match(line, /  +/)) { flag = substr(line, 1, RSTART-1); desc = substr(line, RSTART+RLENGTH) }
+      else { flag = line; desc = "" }
+      next
+    }
+    flag != "" && desc == "" && /^ {8,}[^ -]/ { d = $0; sub(/^ +/, "", d); desc = d; next }
+    END { if (flag != "") print flag "\t" desc }
+  '
+}
+
+# If the last word being typed is a partial flag, complete it from the man
+# page. Parsed flags are cached per command, since the backend runs in a
+# subshell and can't keep them in memory between keystrokes.
+_ghost_from_man() {
+  local buf=$1
+  local -a words=(${(z)buf})
+  local cmd=${words[1]} last=${words[-1]}
+  [[ $buf == *' ' || $last != -* || ${#words} -lt 2 ]] && return 1
+
+  local cache=${XDG_CACHE_HOME:-$HOME/.cache}/async-ghost/$cmd.flags
+  [[ -s $cache ]] || { mkdir -p ${cache:h}; _ghost_man_flags $cmd > $cache; }
+
+  local flag desc f
+  while IFS=$'\t' read -r flag desc; do
+    for f in ${(s:, :)flag}; do          # "-a, --all" -> "-a" "--all"
+      f=${f%%[= \[]*}                    # "--block-size=SIZE" -> "--block-size"
+      if [[ $f == "$last"* && $f != "$last" ]]; then
+        print -r -- "${buf%$last}$f"$'\t'"${desc%%.  *}"   # first sentence only
+        return 0
+      fi
+    done
+  done < $cache
+  return 1
+}
+
 # ---------------------------------------------------------------------------
 # THE BACKEND — change this to whatever you want.
 # It receives the current buffer on stdin and must print a FULL line that
@@ -25,6 +66,8 @@ _ghost_backend() {
   local buf
   IFS= read -r buf
   sleep 0.4                        # pretend this is a slow model call
+
+  _ghost_from_man "$buf" && return # flag suggestions parsed from the man page
 
   # Suggestion table. Entries come in pairs: a full command, then on the next
   # line a description of what it does. The command is offered as ghost text
