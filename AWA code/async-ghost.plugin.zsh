@@ -69,6 +69,9 @@ _ghost_backend() {
 
   _ghost_from_man "$buf" && return # flag suggestions parsed from the man page
 
+  # Past commands from the SQLite history (awa-history.plugin.zsh, if loaded).
+  (( $+functions[_awa_history_suggest] )) && _awa_history_suggest "$buf" && return
+
   # Suggestion table. Entries come in pairs: a full command, then on the next
   # line a description of what it does. The command is offered as ghost text
   # whenever what you've typed is a prefix of it; the description is shown on
