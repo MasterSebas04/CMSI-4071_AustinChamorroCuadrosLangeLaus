@@ -1,0 +1,204 @@
+
+Documentation Feedback ~ Deliverable #4
+Software Design Document ~ Architecture
+CMSI 4071 Fall 2026
+=======================================
+
+INTRODUCTION SECTION:
+   Both the system objectives section and the interfaces section of the
+      document are missing, but much of the required design-related
+      description is implied in the introduction paragraphs.
+   System objectives section
+      Strengths
+         User productivity goals are clear by implication.
+         Privacy objectives are well articulated  in the introduction.
+         Offline operation is emphasized in the introduction.
+      Suggestions
+         Explicit objectives should be documented.
+         Objectives should be measurable.
+         Objectives should connect directly to requirements.
+         Objectives should identify quality attributes such as performance,
+            maintainability, privacy, portability, and usability.
+
+   Hardware, software, and human interfaces section
+      Strengths
+         Relevant interfaces are discussed throughout the document.
+         Local execution assumptions are described elsewhere.
+      Suggestions
+         Consolidate interface information into a dedicated section.
+         Describe all external interfaces systematically.
+         Include environment assumptions from the requirements.
+         Discuss runtime dependencies and interface contracts.
+
+ARCHITECTURAL DESIGN SECTION:
+   Major software components section
+      Strengths
+         Components are understandable.
+         Responsibilities are generally separated well.
+         Process-boundary decisions are justified.
+         Component reasoning is technically sound.
+      Suggestions
+         Use a consistent component template.
+         Define interfaces for every CSC.
+         State ownership boundaries clearly.
+         Include requirement mappings.
+         Distinguish architectural components from implementation modules.
+      TERMINAL AUTOCOMPLETE SUBSYSTEM (TAS)
+         Strengths
+            Aligns closely with requirements.
+            Responsibilities are clearly described.
+            Includes spellcheck, completion, and enhancement functions.
+         Suggestions
+            Clarify dangerous-command handling ownership.
+            Clarify interaction with stored history.
+            Document cancellation behavior.
+            Include performance expectations.
+      TERMINAL TRANSLATE SUBSYSTEM (TTS)
+         Strengths
+            Responsibilities are well defined.
+            Good distinction between deterministic and model-based
+               translation.
+            Supports user understanding and safety goals.
+         Suggestions
+            Define interface contracts with TAS.
+            Define translation lifecycle.
+            Define failure-handling behavior.
+            Clarify caching responsibilities.
+      SHELL INTEGRATION COMPONENT
+         Strengths
+            Strong architectural justification.
+            Clear explanation of shell ownership requirements.
+            Correctly isolates terminal-specific responsibilities.
+         Suggestions
+            Define interaction contracts with the Client component.
+            Clarify lifecycle ownership.
+            Explicitly identify keystroke-tracking responsibilities.
+      CLIENT COMPONENT
+         Strengths
+            Good performance rationale.
+            Provides separation between UI and inference.
+            Supports fast user interaction.
+         Suggestions
+            Define error-handling responsibilities.
+            Clarify validation responsibilities.
+            Clarify security responsibilities.
+            Define request-management behavior.
+      INFERENCE DAEMON COMPONENT
+         Strengths
+            One of the strongest architectural elements.
+            Solves model-load latency effectively.
+            Provides clear runtime separation.
+         Suggestions
+            Define concurrency behavior.
+            Define request queue handling.
+            Describe failure recovery.
+            Clarify resource-management policies.
+      TRAINING PIPELINE COMPONENT
+         Strengths
+            Demonstrates future scalability.
+            Separates model creation from runtime operation.
+            Keeps training isolated from deployment.
+         Suggestions
+            Better justify inclusion at the architectural level.
+            Clarify whether it is part of delivered functionality.
+            Explicitly relate it to project scope.
+
+   Major software interactions section
+      Strengths
+         Privacy rationale is clearly discussed.
+         TAS-to-TTS communication is explained.
+         Database-write behavior is documented.
+         Major runtime flows are understandable.
+         Strong explanation of local execution benefits.
+         Demonstrates awareness of hardware constraints and relates
+            architecture to deployment realities.
+      Suggestions
+         Use formal interaction descriptions.
+         Define message contents.
+         Define ownership of synchronization.
+         Define timeout and failure behavior.
+         Describe error propagation paths.
+         In TAT-to-TTS communication, define communication contracts and any
+            exchanged data structures.
+
+   Architectural design diagrams section
+      USE CASE DIAGRAM
+         Strengths
+            Captures primary user interactions.
+            Includes major operational capabilities.
+            Shows database-related user actions.
+         Suggestions
+            Map use cases to functional requirements.
+            Show confirmation workflows explicitly.
+            Show translation-request triggering mechanisms.
+      COMPONENT DIAGRAM
+         Strengths
+            Arguably the strongest diagram in the document.
+            Clearly identifies major runtime components.
+            Shows communication paths effectively.
+            Shows process boundaries clearly.
+         Suggestions
+            Label interfaces more explicitly.
+            Include interface responsibilities.
+            Identify architectural ownership boundaries.
+      ACTIVITY DIAGRAMS
+         Strengths
+            Clearly illustrate major workflows.
+            Easy to understand.
+            Show decision points effectively.
+         Suggestions
+            These diagrams are closer to detailed design than architecture.
+            Simplify to emphasize component interactions rather than
+               internal logic.
+      CLASS DIAGRAM
+         Strengths
+            Demonstrates thoughtful decomposition.
+            Shows relationships among major modules.
+            Supports maintainability.
+         Suggestions
+            This is primarily detailed-design information.
+            Reduce implementation-level detail.
+            Focus on subsystem interfaces and ownership boundaries.
+
+OVERALL ASSESSMENT:
+   Category                            Points
+   -----------------------------       ------
+   INTRODUCTION:
+      System objectives              0.5 of 1
+      H/W, S/W, Human I/F            0.5 of 2
+
+   ARCHITECTURAL DESIGN SECTION:
+      Major software components        2 of 2
+      Major software interactions    0.5 of 2
+      Architectural design diagrams    3 of 3
+                                       ======
+                                          7.5
+   ------------------------------------------------------
+   Total Percentage:  7.5/10 = 75% which is a C
+
+COMMENTS:
+The architectural SDD demonstrates promising architectural thinking and
+contains several strong design ideas, particularly the process decomposition
+into Shell Integration, Client, Inference Daemon, and Training Pipeline.
+These decisions are supported by reasonable technical constraints and provide
+meaningful architectural boundaries.
+
+The architecture itself is stronger than the document that describes it.  The
+major shortcomings are documentation completeness and consistency with the
+requirements specification rather than the underlying architectural concepts.
+
+The design demonstrates several sound architectural decisions, especially the
+separation among shell integration, runtime request handling, persistent
+inference services, and model-training activities.  The component architecture
+reflects real operational constraints and shows thoughtful consideration of
+performance and privacy.
+
+The primary weakness is not the architecture itself but the SDD's lack of
+structure and completeness.  Many sections required by an architectural SDD are
+missing as sections; rather the information, when present, requires the reader
+to infer overview concepts from the text.  Expanding the document to fully
+address sections 6.1 and 6.2 would substantially improve confidence that the
+architecture completely satisfies the specified requirements.
+
+Overall Rating: Fair to good architectural design, but somewhat incomplete
+                  architectural documentation
