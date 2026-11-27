@@ -1,0 +1,24 @@
+senior_proj_model_train/
+├── README.md                 # what this is, setup, how to run each step
+├── requirements.txt          # pinned versions (datasets==5.2.0, ...)
+├── configs/
+│   ├── data.yaml             # dataset settings: prefixes per command, decoy counts, ...
+│   └── experiments/          # ONE file per model you compare
+│       ├── qwen-1.5b-lora.yaml
+│       ├── llama-3b-qlora.yaml
+│       └── distill-1b-from-3b.yaml
+├── src/awa_model/            # all the real logic lives here
+│   ├── format.py             # the prompt/completion format, defined once
+│   ├── data/                 # load, split, manpages, teacher, filter, expand
+│   ├── train.py
+│   ├── evaluate.py
+│   └── distill.py
+├── scripts/                  # short entry points: read a config, call src/
+│   ├── build_dataset.py
+│   ├── finetune.py
+│   ├── evaluate.py
+│   └── compare.py            # all runs' results → one table + chart
+├── tests/                    # pytest for the data code
+├── notebooks/                # exploring NL2Bash, final charts; imports from src/
+├── data/                     # gitignored, rebuilt by scripts
+└── runs/<experiment>/        # gitignored: weights, logs, metrics.json

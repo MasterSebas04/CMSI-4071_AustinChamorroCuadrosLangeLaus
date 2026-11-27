@@ -1,0 +1,24 @@
+# Qwen2.5-Coder 0.5B (base, text-only, trained on code) + LoRA.
+# The smallest model: shows how much accuracy you lose for speed and memory.
+
+name: qwen2.5-coder-0.5b-lora
+model: Qwen/Qwen2.5-Coder-0.5B
+
+data:
+  train: data/train.jsonl
+  validation: data/validation.jsonl
+
+lora:
+  rank: 16
+  alpha: 32
+  dropout: 0.0
+  load_in_4bit: false
+
+training:
+  epochs: 3
+  learning_rate: 2.0e-4
+  batch_size: 8
+  max_seq_length: 1024
+  seed: 42
+
+output_dir: runs/qwen2.5-coder-0.5b-lora

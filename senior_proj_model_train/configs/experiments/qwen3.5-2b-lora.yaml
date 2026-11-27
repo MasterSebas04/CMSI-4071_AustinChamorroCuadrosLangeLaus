@@ -1,0 +1,28 @@
+# Qwen3.5 2B (base) + LoRA.
+# Uses the -Base version so it matches the two Qwen2.5-Coder models, which are base
+# models too. "Qwen/Qwen3.5-2B" (no -Base) is the chat-tuned version.
+#
+# Unlike the Coder models, Qwen3.5 is image + text (Qwen3_5ForConditionalGeneration),
+# so train.py has to load it differently. We only feed it text.
+
+name: qwen3.5-2b-lora
+model: Qwen/Qwen3.5-2B-Base
+
+data:
+  train: data/train.jsonl
+  validation: data/validation.jsonl
+
+lora:
+  rank: 16
+  alpha: 32
+  dropout: 0.0
+  load_in_4bit: false
+
+training:
+  epochs: 3
+  learning_rate: 2.0e-4
+  batch_size: 8
+  max_seq_length: 1024
+  seed: 42
+
+output_dir: runs/qwen3.5-2b-lora
