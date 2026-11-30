@@ -19,6 +19,7 @@
 zmodload zsh/datetime 2>/dev/null          # $EPOCHREALTIME, for timing answers
 
 typeset -g AWA_MODEL="${AWA_MODEL:-awa-explain}"
+typeset -g AWA_OLLAMA_URL="${AWA_OLLAMA_URL:-http://127.0.0.1:11434}"
 
 # --- simple commands (SRS 2.2.5: deterministic hashmap) ------------------------
 # Pairs: an exact command, then its explanation. Add more freely.
@@ -69,12 +70,16 @@ _awa_explain_text() {
     [[ -n $answer ]] && { print -r -- "saved"$'\t'"$answer"; return 0; }
   fi
 
-  # 3. model: ask the fine-tuned model.
+  # 3. model: ask the fine-tuned model through Ollama's API.
+  #    raw: send the prompt exactly as written, with no template.
   #    The prompt MUST match the training format in build_dataset.py.
-  #    </dev/null: otherwise ollama reads any piped input and adds it to the prompt.
-  (( $+commands[ollama] )) || { print -r -- "error"$'\t'"Ollama is not installed"; return 1; }
-  answer=$(ollama run "$AWA_MODEL" "Bash: $cmd"$'\n'"English:" </dev/null 2>/dev/null)
-  answer=${${(f)answer}[1]}                # first line only
+  (( $+commands[curl] && $+commands[jq] )) || { print -r -- "error"$'\t'"needs curl and jq"; return 1; }
+  local body
+  body=$(jq -n --arg model "$AWA_MODEL" --arg prompt "Bash: $cmd"$'\n'"English:" \
+    '{model: $model, prompt: $prompt, raw: true, stream: false,
+      options: {temperature: 0, num_predict: 80, stop: ["\n"]}}')
+  answer=$(curl -s --max-time 30 "$AWA_OLLAMA_URL/api/generate" -d "$body" | jq -r '.response // empty')
+  answer=${answer%%$'\n'*}                  # first line only
   answer=${answer# }                       # the model starts its answer with a space
   if [[ -z $answer ]]; then
     print -r -- "error"$'\t'"no answer: is Ollama running, with the $AWA_MODEL model?"
