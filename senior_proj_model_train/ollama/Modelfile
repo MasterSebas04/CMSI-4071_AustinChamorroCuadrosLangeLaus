@@ -1,0 +1,13 @@
+# AWA explain model: bash command -> one line of English.
+# Put awa-explain.gguf next to this file, then:  ollama create awa-explain -f Modelfile
+# Note: Ollama only allows comments on their own line, never after a setting.
+
+FROM ./awa-explain.gguf
+
+# Send the text exactly as given. The model was trained on plain
+# "Bash: <command>\nEnglish:" text, not a chat format.
+TEMPLATE "{{ .Prompt }}"
+
+# Same answer every time.
+PARAMETER temperature 0
+PARAMETER num_predict 80

@@ -9,7 +9,7 @@ test_df = ds["test"].to_pandas()
 
 print(train_df.head())
 
-
+# The prompt format here MUST match _awa_explain_text in AWA code/awa-explain.plugin.zsh
 def save_jsonl(df, path):
     """Write one example per line: the model gets the bash and learns to write the English."""
     with open(path, "w") as f:
