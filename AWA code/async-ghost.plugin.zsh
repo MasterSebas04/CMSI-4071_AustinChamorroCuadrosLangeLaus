@@ -16,6 +16,7 @@ typeset -g GHOST_DESC=""           # its description (shown below the prompt)
 typeset -g GHOST_FD=""             # read end of the worker pipe
 typeset -g GHOST_PID=""            # current worker pid
 typeset -g GHOST_MINLEN=2          # don't suggest under this many chars
+typeset -g GHOST_DESC_SEP=$'\x1f'  # splits a description into lines (one per flag)
 
 # --- man page flags --------------------------------------------------------
 # Print "flag<TAB>description" for each option documented in a man page.
@@ -33,9 +34,6 @@ _ghost_man_flags() {
   '
 }
 
-# If the last word being typed is a partial flag, complete it from the man
-# page. Parsed flags are cached per command, since the backend runs in a
-# subshell and can't keep them in memory between keystrokes.
 # Commands that run another command. The value lists the wrapper's options
 # that take a separate argument (e.g. `sudo -u root ls`), so that argument
 # isn't mistaken for the command. A leading "#N" means the wrapper also takes
@@ -56,11 +54,12 @@ typeset -gA _GHOST_WRAPPERS=(
   timeout "#1 -s -k --signal --kill-after"
 )
 
-_ghost_from_man() {
-  local buf=$1
-  local -a words=(${(z)buf})
-  local last=${words[-1]}
-  [[ $buf == *' ' || $last != -* ]] && return 1
+# Which man page documents the flags in a command line? $@ is the line's
+# words; the LAST word is the one being looked up (a flag), the rest are what
+# comes before it. Sets REPLY to the page name (e.g. "git-commit") and returns
+# 0, or returns 1 if there's no command to look up.
+_ghost_man_page() {
+  local -a words=("$@")
 
   # Pipelines and lists: only the command after the last |, ||, &&, ; or &
   # matters (`ls | grep --ign` completes from grep's page).
@@ -116,8 +115,25 @@ _ghost_from_man() {
     fi
   done
 
-  local cache=$dir/$page.flags
-  [[ -s $cache ]] || { mkdir -p ${cache:h}; _ghost_man_flags $page > $cache; }
+  REPLY=$page
+}
+
+# Path of the parsed-flags cache for man page $1, built on first use. Flags
+# are cached per page, since the backend runs in a subshell and can't keep
+# them in memory between keystrokes.
+_ghost_flags_file() {
+  REPLY=${XDG_CACHE_HOME:-$HOME/.cache}/async-ghost/$1.flags
+  [[ -s $REPLY ]] || { mkdir -p ${REPLY:h}; _ghost_man_flags $1 > $REPLY; }
+}
+
+# If the last word being typed is a partial flag, complete it from the man page.
+_ghost_from_man() {
+  local buf=$1 REPLY
+  local -a words=(${(z)buf})
+  local last=${words[-1]}
+  [[ $buf == *' ' || $last != -* ]] && return 1
+  _ghost_man_page "${words[@]}" || return 1
+  _ghost_flags_file $REPLY
 
   local flag desc f
   while IFS=$'\t' read -r flag desc; do
@@ -128,8 +144,66 @@ _ghost_from_man() {
         return 0
       fi
     done
-  done < $cache
+  done < $REPLY
   return 1
+}
+
+# Explain the flags that suggestion $2 adds to what's typed ($1), from the man
+# page, one per flag: "-l: use a long listing format", "-a: do not ignore
+# entries starting with .". They're printed on one line, separated by the
+# GHOST_DESC_SEP character, because the backend's reply must be a single line;
+# _ghost_show puts each on its own line under the prompt. Bundled short flags
+# are split (-la -> -l, -a). Flags the man page doesn't document are left out;
+# prints nothing if none are found.
+_ghost_explain_flags() {
+  local buf=$1 suggestion=$2 REPLY
+  local -a sw=(${(z)suggestion}) bw=(${(z)buf})
+  # Words already typed in full aren't explained again: in `ls -l` -> `ls -la`
+  # only "-la" is new (its word wasn't finished).
+  local -i typed=$#bw
+  [[ -n $buf && $buf != *[[:space:]] ]] && (( typed-- ))
+  # Only the last command of a pipeline/list: that's the one whose page we use.
+  local -i i start=1
+  for (( i = $#sw; i > 0; i-- )); do
+    [[ ${sw[i]} == ('|'|'||'|'&&'|';'|'&'|'|&') ]] && { start=$(( i + 1 )); break; }
+  done
+  (( start > typed + 1 )) || start=$(( typed + 1 ))
+  local -a seg=(${sw[start,-1]}) flags=()
+  for (( i = 1; i <= $#seg; i++ )); do [[ ${seg[i]} == -?* ]] && flags+=(${seg[i]%%=*}); done
+  (( $#flags )) || return 1
+  # The page: resolve from the command's words up to its first flag.
+  local -a before=()
+  for (( i = 1; i <= $#sw; i++ )); do
+    [[ ${sw[i]} == -* && i -ge start ]] && break
+    before+=("${sw[i]}")
+  done
+  _ghost_man_page "${before[@]}" - || return 1
+  _ghost_flags_file $REPLY
+
+  local -A known                        # flag -> first sentence of its description
+  local flag desc f
+  while IFS=$'\t' read -r flag desc; do
+    for f in ${(s:, :)flag}; do
+      f=${f%%[= \[]*}
+      [[ -n $f && -z ${known[$f]} ]] && known[$f]=${(j: :)${=${desc%%.  *}}}   # 1st sentence, single spaces
+    done
+  done < $REPLY
+
+  local -a out=() look
+  local c
+  for f in $flags; do
+    if [[ -n ${known[$f]} ]]; then look=($f)
+    elif [[ $f == -[^-]?* ]]; then look=(); for c in ${(s::)${f#-}}; do look+=(-$c); done
+    else continue
+    fi
+    for c in $look; do
+      desc=${known[$c]}
+      [[ -n $desc ]] && out+=("$c: $desc")
+    done
+  done
+  out=(${(u)out})                       # each flag once
+  (( $#out )) || return 1
+  print -r -- ${(pj:$GHOST_DESC_SEP:)out}
 }
 
 # ---------------------------------------------------------------------------
@@ -145,8 +219,14 @@ _ghost_backend() {
 
   _ghost_from_man "$buf" && return # flag suggestions parsed from the man page
 
-  # Past commands from the SQLite history (awa-history.plugin.zsh, if loaded).
-  (( $+functions[_awa_history_suggest] )) && _awa_history_suggest "$buf" && return
+  # Past commands from the SQLite history (awa-history.plugin.zsh, if loaded),
+  # described by what their flags do.
+  local hit
+  if (( $+functions[_awa_history_suggest] )) && hit=$(_awa_history_suggest "$buf"); then
+    hit=${hit%%$'\t'*}
+    print -r -- "$hit"$'\t'"$(_ghost_explain_flags "$buf" "$hit")"
+    return
+  fi
 
   # no match -> print nothing -> no ghost text
 }
@@ -169,8 +249,11 @@ _ghost_show() {
   region_highlight+=("$start $end fg=8 memo=ghost")
   # The description goes on the line below the prompt. It can't go in
   # POSTDISPLAY: ZLE draws a newline there as the two characters "\n".
+  # zle -M does draw real newlines, so each part of the description (e.g.
+  # each flag) gets its own "# " line.
   [[ $# -ge 2 ]] && GHOST_DESC=$desc           # no 2nd arg: keep the old one
-  zle -M "${GHOST_DESC:+# $GHOST_DESC}"
+  local -a lines=("# "${^${(@ps:$GHOST_DESC_SEP:)GHOST_DESC}})   # "# " before each
+  zle -M "${GHOST_DESC:+${(pj:\n:)lines}}"
 }
 
 # --- cancel any in-flight worker -------------------------------------------

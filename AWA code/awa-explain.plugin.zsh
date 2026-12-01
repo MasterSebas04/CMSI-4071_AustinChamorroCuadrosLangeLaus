@@ -6,7 +6,7 @@
 #   source "/path/to/AWA code/async-ghost.plugin.zsh"   # optional: TAS ghost text
 #
 # Use:
-#   type a command, press Esc then e (or Alt+E)    explanation appears under the prompt
+#   type a command, press Ctrl-X then e            explanation appears under the prompt
 #   awa-explain 'tar -czf backup.tar.gz src/'      same thing, as a command
 #
 # Where an answer comes from, fastest first (SRS 2.2.1.2):
@@ -92,7 +92,7 @@ _awa_explain_text() {
   print -r -- "model"$'\t'"$answer"
 }
 
-# --- layer 2: the key (Esc e) ----------------------------------------------------------
+# --- layer 2: the key (Ctrl-X e) -------------------------------------------------------
 _awa_explain_widget() {
   [[ -z ${BUFFER//[[:space:]]/} ]] && return              # nothing typed
 
@@ -119,7 +119,7 @@ _awa_explain_widget() {
   zle -M "${header}${warning}# $answer   [$from $took]"
 }
 zle -N _awa_explain_widget                                # register the widget with zle
-bindkey '^Xe' _awa_explain_widget                         # Esc then e, or Alt+E
+bindkey '^Xe' _awa_explain_widget                         # Ctrl-X then e
 
 # --- layer 3: the command (awa-explain '...') -------------------------------------------
 awa-explain() {

@@ -9,6 +9,7 @@ typeset -gi PASS=0 FAIL=0 BUGS=0 FIXED=0
 
 typeset -g T=$(mktemp -d "${TMPDIR:-/tmp}/awa-test.XXXXXX")
 export AWA_DIR=$T/awa XDG_CACHE_HOME=$T/cache XDG_STATE_HOME=$T/state KEYCATCH_LOG=$T/keys.log
+export AWA_IMPORT_HISTORY=0                  # never import your real zsh history
 trap 'rm -rf "$T"' EXIT
 
 # check NAME EXPECTED ACTUAL

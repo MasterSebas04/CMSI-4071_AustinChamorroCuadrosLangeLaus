@@ -29,7 +29,7 @@ run()    { keys "$1$ENTER"; sleep 0.5 }
 last()   { print -r -- "$(<$T/ran)" }
 # Everything drawn since the last call.
 screen() { local chunk out=""; while zpty -rt sh chunk 2>/dev/null; do out+=$chunk; done; print -r -- "$out" }
-# wait_screen  ->  what's drawn after the 0.4s backend delay has passed
+# wait_screen  ->  what's drawn once the background suggestion has had time to arrive
 wait_screen() { sleep 1.2; screen }
 
 # --- drawing and accepting -------------------------------------------------------
@@ -38,6 +38,7 @@ start async-ghost
 keys "ls"; out=$(wait_screen)
 check "suggestion appears for 'ls'"            yes "$(yes_if test "${out}" != "${out#*-la}")"
 check "description appears under it"           yes "$(yes_if test "${out}" != "${out#*long listing}")"
+check "each flag gets its own # line"          yes "$(yes_if test "${out}" != "${out#*\# -l:*\# -a:}")"
 check "no literal \\n drawn on screen"          no "$(yes_if test "${out}" != "${out#*\\n}")"
 keys "$RIGHT$ENTER"; sleep 0.5
 check "Right arrow accepts the suggestion"     "ls -la" "$(last)"

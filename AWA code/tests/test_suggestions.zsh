@@ -80,7 +80,7 @@ cd $T/elsewhere
 seed "git status" 0 $T/dirA
 r=$(_awa_history_suggest "git st")
 check "completes from history"                       "git status" "$(cmd_of $r)"
-check "labelled as history"                          "from your history" "$(desc_of $r)"
+check "just the command, no description"         "git status" "$r"
 check "exact match: no suggestion"                   "no" "$(yes_if _awa_history_suggest "git status")"
 check "empty input: no suggestion"                   "no" "$(yes_if _awa_history_suggest "")"
 
@@ -96,9 +96,36 @@ cd $T/dirB
 check "same directory beats most-used"               "ls /usr" "$(cmd_of "$(_awa_history_suggest "ls /")")"
 cd $T/elsewhere
 
+# No clear winner: suggest only the part all the matches share.
+clear_history
+seed "sudo pacman -S git-lfs" 0 ''; seed "sudo pacman -S hf" 0 ''; seed "sudo pacman -S cmake" 0 ''
+r=$(_awa_history_suggest "sudo pac")
+check "toss-up: only the shared part is suggested"   "sudo pacman -S " "$(cmd_of $r)"
+seed "sudo pacman-mirrors --fasttrack" 0 ''
+check "a few odd commands don't block it (2/3 rule)" "sudo pacman -S " "$(cmd_of "$(_awa_history_suggest "sudo pac")")"
+clear_history
+seed "sudo pacman -S vim" 0 ''; seed "sudo pacman -S git" 0 ''
+seed "sudo pacman -Syu" 0 ''; seed "sudo pacman -Syyu" 0 ''
+check "never ends mid-word (-S vs -Syu, half each)" "sudo pacman " "$(cmd_of "$(_awa_history_suggest "sudo pac")")"
+check "adding only a space: no suggestion"          "no" "$(yes_if _awa_history_suggest "sudo pacman")"
+clear_history
+# 2 of the 3 commands start "make test", but by runs it's only 4 of 7.
+repeat 2 seed "make test unit" 0 ''; repeat 2 seed "make test e2e" 0 ''; repeat 3 seed "make docs" 0 ''
+check "the 2/3 rule counts runs, not commands"       "no" "$(yes_if _awa_history_suggest "make")"
+clear_history
+seed "cd ~/code/awa" 0 ''; seed "cd ~/code/site" 0 ''
+check "shared part can stop at a /"                  "cd ~/code/" "$(cmd_of "$(_awa_history_suggest "cd ~")")"
+clear_history
+seed "git status" 0 ''; seed "git status -sb" 0 ''
+check "shared part can be a whole command"           "git status" "$(cmd_of "$(_awa_history_suggest "git st")")"
 clear_history
 seed "ls /tmp" 0 $T/dirA; seed "ls /var" 0 $T/dirA
-check "ties go to the most recent"                   "ls /var" "$(cmd_of "$(_awa_history_suggest "ls /")")"
+check "toss-up with nothing shared: no suggestion"   "no" "$(yes_if _awa_history_suggest "ls /")"
+seed "ls /var" 0 $T/dirA
+check "run twice as often: whole command wins"       "ls /var" "$(cmd_of "$(_awa_history_suggest "ls /")")"
+clear_history
+seed "echo 'a|b' x" 0 ''; seed "echo 'a|b' y" 0 ''
+check "| inside commands doesn't break the split"    "echo 'a|b' " "$(cmd_of "$(_awa_history_suggest "echo")")"
 
 clear_history
 seed "echo it's here" 0 $T/dirA
@@ -108,8 +135,79 @@ check "% in input is literal, not a wildcard"        "echo 50%" "$(cmd_of "$(_aw
 seed "echo abc" 0 $T/dirA
 check "_ in input is literal, not a wildcard"        "no" "$(yes_if _awa_history_suggest "echo a_")"
 
+# --- importing an existing zsh history file ---------------------------------------
+section "history import (awa-import)"
+clear_history
+# The import skips commands that don't run on this machine. These stand-ins
+# make sure docker/make count as installed even where they aren't.
+docker() { :; }; make() { :; }
+# A history file in zsh's extended format (": time:duration;command"), with a
+# multi-line command and a private (space-prefixed) one.
+print -r -- ': 1700000000:0;git status -sb
+: 1700000001:0;for f in *.txt; do\
+  echo $f\
+done
+: 1700000002:0; echo my-secret-token
+: 1700000003:0;docker compose up -d --build' > $T/hist
+count() { _awa_sql "SELECT COUNT(*) FROM commands WHERE $1;" }
+out=$(awa-import $T/hist)
+check "reports how many were imported"               "awa: imported 3 commands from $T/hist" "$out"
+check "imported commands are suggested"              "git status -sb" "$(cmd_of "$(_awa_history_suggest "git st")")"
+check "the newest entry is imported too"             "docker compose up -d --build" "$(cmd_of "$(_awa_history_suggest "docker c")")"
+check "multi-line commands stay one command"         1 "$(count "command LIKE 'for f in%done'")"
+check "space-prefixed (private) lines are skipped"   0 "$(count "command LIKE '%secret%'")"
+awa-import $T/hist >/dev/null
+check "importing twice doesn't double-count"         3 "$(count "cwd = ''")"
+seed "git status" 0 $T/dirA
+awa-import $T/hist >/dev/null
+check "re-import keeps commands AWA recorded itself" 1 "$(count "cwd = '$T/dirA'")"
+_awa_sql "UPDATE settings SET value = '2' WHERE key = 'max_history';"
+awa-import $T/hist >/dev/null
+check "only the newest max_history are imported"     "docker compose up -d --build" \
+      "$(_awa_sql "SELECT group_concat(command, '|') FROM (SELECT command FROM commands WHERE cwd = '' ORDER BY id);")"
+_awa_sql "UPDATE settings SET value = '1000' WHERE key = 'max_history';"
+# A line ending in "\" continues onto the next; when that next line is empty
+# the command is saved with a trailing newline, which must be stripped.
+print -r -- $': 1700000000:0;git push\\\n\n: 1700000001:0;git pull' > $T/trail
+awa-import $T/trail >/dev/null
+check "trailing newlines are stripped on import"     0 "$(count "command LIKE '%'||char(10)")"
+# Plain format (no timestamps), like ~/.zhistory on Manjaro.
+print -r -- $'make test\nmake install' > $T/plain
+awa-import $T/plain >/dev/null
+check "plain-format files work too"                  "make test|make install" \
+      "$(_awa_sql "SELECT group_concat(command, '|') FROM (SELECT command FROM commands WHERE cwd = '' ORDER BY id);")"
+check "missing file: error, nothing imported"        "no" "$(yes_if awa-import $T/nope 2>/dev/null)"
+
+# Typos and programs that aren't installed are skipped.
+alias myalias='ls -l'; myfunc() { :; }
+print -r -- 'gti status
+sl
+sudo gti push
+notinstalled-xyz --help
+/nonexistent/bin/tool
+git status
+sudo ls /root
+sudo -u root ls
+FOO=1 git log
+env A=1 git diff
+myalias
+myfunc arg
+cd /tmp
+for f in a b; do echo $f; done
+/bin/sh -c true
+./build.sh
+'"'git'"' show' > $T/typos
+out=$(awa-import $T/typos)
+imported() { _awa_sql "SELECT group_concat(command, '|') FROM (SELECT command FROM commands WHERE cwd = '' ORDER BY id);" }
+check "typos and missing programs are skipped" \
+      "git status|sudo ls /root|sudo -u root ls|FOO=1 git log|env A=1 git diff|myalias|myfunc arg|cd /tmp|for f in a b; do echo \$f; done|/bin/sh -c true|./build.sh|'git' show" \
+      "$(imported)"
+check "the message says how many were skipped" \
+      "awa: imported 12 commands from $T/typos (skipped 5 that don't run here: typos or programs not installed)" "$out"
+print -r -- 'git status' > $T/clean
+check "no skip note when nothing was skipped"        "awa: imported 1 commands from $T/clean" "$(awa-import $T/clean)"
+
 # --- the whole backend: which source wins ----------------------------------------
-# _ghost_backend has a 0.4s fake delay, so this section takes a few seconds.
 section "backend priority (_ghost_backend)"
 clear_history
 backend() { print -r -- "$1" | _ghost_backend }
@@ -121,5 +219,32 @@ clear_history
 seed "ls -lart" 0 $T/dirA
 check "history is used when no flag matches"         "ls -lart" "$(cmd_of "$(backend "ls -l")")"
 check "nothing matches: empty output"                "" "$(backend "zzzz")"
+
+# --- describing a suggestion by its flags (_ghost_explain_flags) -------------------
+section "flag explanations (_ghost_explain_flags)"
+# Flags come back separated by GHOST_DESC_SEP; show them joined with " | ".
+explain() { local r; r=$(_ghost_explain_flags "$1" "$2"); print -r -- "${r//$GHOST_DESC_SEP/ | }" }
+if man -w ls &>/dev/null; then
+  check "history suggestion is described by its flags" \
+        "-l: use a long listing format" "${$(desc_of "$(backend "ls -l")")%%$GHOST_DESC_SEP*}"
+  check "bundled short flags are split (-la)" \
+        "-l: use a long listing format | -a: do not ignore entries starting with ." "$(explain "ls" "ls -la")"
+  check "long flags; =value is ignored (--color=auto)" \
+        "--color: color the output WHEN; more info below" "$(explain "ls" "ls --color=auto")"
+  check "flags already typed aren't explained again" \
+        "-a: do not ignore entries starting with ." "$(explain "ls -l " "ls -l -a")"
+  check "wrappers are skipped (sudo ls -a)" \
+        "-a: do not ignore entries starting with ." "$(explain "sudo" "sudo ls -a")"
+  check "pipeline: the last command's page (ls | grep -i)" \
+        "yes" "$(yes_if test "$(explain "ls | gr" "ls | grep -i x")" != "${$(explain "ls | gr" "ls | grep -i x")#-i: Ignore case}")"
+  check "no flags: no description"                    "" "$(explain "cd" "cd ~/code")"
+  check "undocumented flags are left out"             "" "$(explain "ls" "ls --zzz")"
+  r=$(explain "ls" "ls --quoting-style=c")
+  check "long descriptions are not cut off"          "yes" "$(yes_if test $#r -gt 100)"
+fi
+if man -w git-commit &>/dev/null; then
+  check "subcommand: its own page (git commit --amend)" \
+        "yes" "$(yes_if test "$(explain "git com" "git commit --amend")" != "${$(explain "git com" "git commit --amend")#--amend: Replace the tip}")"
+fi
 
 summary
