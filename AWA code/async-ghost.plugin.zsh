@@ -139,7 +139,7 @@ _ghost_on_ready() {
   IFS= read -r -u "$fd" result
   # clean up the handler + fd
   zle -F "$fd" 2>/dev/null
-  exec {fd}<&- 2>/dev/null
+  exec {fd}<&-
   [[ $fd == $GHOST_FD ]] && GHOST_FD=""
   GHOST_PID=""
   # backend prints "command<TAB>description"; split on the first tab

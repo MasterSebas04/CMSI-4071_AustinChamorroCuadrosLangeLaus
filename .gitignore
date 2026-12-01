@@ -5,5 +5,6 @@ senior_proj_model_train/data/
 senior_proj_model_train/runs/
 
 .env
-*.gguf
 .DS_Store
+
+*.gguf
