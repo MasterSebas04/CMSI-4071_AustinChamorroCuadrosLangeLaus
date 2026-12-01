@@ -12,4 +12,8 @@ autoload -Uz compinit && compinit -d ~/.cache/zcompdump-awa   # Tab completion
 
 PROMPT='%F{cyan}awa%f %~ %# '
 
+# `cargo install` puts awa-client (used by Ctrl-X e) in ~/.cargo/bin.
+typeset -U path                                # no duplicate entries
+[[ -d ~/.cargo/bin ]] && path=(~/.cargo/bin $path)
+
 source "$AWA_CODE/awa.plugin.zsh"
