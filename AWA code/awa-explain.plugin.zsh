@@ -16,6 +16,7 @@
 #
 # Settings: AWA_MODEL = which Ollama model to ask (default awa-explain)
 
+# Dowload zsh model to tell the time
 zmodload zsh/datetime 2>/dev/null          # $EPOCHREALTIME, for timing answers
 
 typeset -g AWA_MODEL="${AWA_MODEL:-awa-explain}"
@@ -43,6 +44,7 @@ typeset -ga AWA_DANGER_PATTERNS=(
   '*chmod -R 777*'
   '*git reset --hard*' '*git push --force*' '*git push -f*'
   '*shutdown*' '*reboot*'
+  '*-delete*' '*:\(\)*' '*shred *' '*wipefs*' '*kill -9 -1*'
 )
 
 _awa_is_destructive() {
@@ -117,8 +119,8 @@ _awa_explain_widget() {
   _awa_is_destructive "$cmd" && warning="!! DESTRUCTIVE !! "   # SRS 2.2.3.2
   zle -M "${header}${warning}# $answer   [$from $took]"
 }
-zle -N _awa_explain_widget
-bindkey '^[e' _awa_explain_widget                         # Esc then e, or Alt+E
+zle -N _awa_explain_widget                                # register the widget with zle
+bindkey '^Xe' _awa_explain_widget                         # Esc then e, or Alt+E
 
 # --- layer 3: the command (awa-explain '...') -------------------------------------------
 awa-explain() {
