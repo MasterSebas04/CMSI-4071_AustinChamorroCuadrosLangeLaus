@@ -89,6 +89,7 @@ _awa_explain_text() {
   fi
 
   # Save it, so next time is instant.
+  # View the saved answers with: sqlite3 ~/.awa/explanations.db 'SELECT * FROM explanations;'
   if (( $+functions[_awa_sql] )); then
     local danger=0
     _awa_is_destructive "$cmd" && danger=1
