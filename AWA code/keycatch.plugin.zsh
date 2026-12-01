@@ -25,37 +25,39 @@ _keycatch_record() {
   printf '%d\t%q\n' "$EPOCHSECONDS" "$KEYS" >> "$KEYCATCH_LOG" 2>/dev/null
 }
 
-# Wrap a widget: record the key, then call the original (.name = builtin).
-_keycatch_self_insert() {
+# Wrap a widget: record the key, then call the widget that was bound BEFORE us
+# (saved as _keycatch_orig_<name>), not the builtin, so other plugins that wrap
+# the same widgets (e.g. async-ghost) keep working in either load order.
+# $1 is the widget name; $WIDGET can't be used because it holds the caller's
+# saved name when another plugin's wrapper calls into ours.
+_keycatch_wrap() {
   _keycatch_record
-  zle .self-insert
+  zle "_keycatch_orig_$1"
 }
 
-_keycatch_accept_line() {
-  _keycatch_record
-  zle .accept-line
-}
-
-_keycatch_backward_delete_char() {
-  _keycatch_record
-  zle .backward-delete-char
-}
+for w in self-insert accept-line backward-delete-char; do
+  eval "_keycatch_w_$w() { _keycatch_wrap $w }"
+done
+# Wrap only the first time this file is loaded in a shell; see the same check
+# in async-ghost.plugin.zsh for why wrapping twice loops forever.
+if (( ! ${+_KEYCATCH_WRAPPED} )); then
+  typeset -g _KEYCATCH_WRAPPED=1
+  for w in self-insert accept-line backward-delete-char; do
+    zle -A "$w" "_keycatch_orig_$w"     # remember whatever is bound now
+    zle -N "$w" "_keycatch_w_$w"
+  done
+fi
 
 # --- enable / disable ------------------------------------------------------
+# The wrappers stay installed; off just stops recording. Rebinding widgets here
+# would also remove any plugin that wrapped them after us.
 keycatch-on() {
   KEYCATCH_ENABLED=1
-  zle -N self-insert           _keycatch_self_insert
-  zle -N accept-line           _keycatch_accept_line
-  zle -N backward-delete-char  _keycatch_backward_delete_char
   print -r -- "keycatch: on  ->  $KEYCATCH_LOG"
 }
 
 keycatch-off() {
   KEYCATCH_ENABLED=0
-  # Restore the builtin widgets.
-  zle -A .self-insert          self-insert
-  zle -A .accept-line          accept-line
-  zle -A .backward-delete-char backward-delete-char
   print -r -- "keycatch: off"
 }
 

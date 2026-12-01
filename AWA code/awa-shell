@@ -1,0 +1,15 @@
+#!/usr/bin/env zsh
+# awa-shell
+# Opens a zsh with ONLY the AWA plugins loaded. Your ~/.zshrc and the
+# system-wide zsh files are skipped, so zsh-autosuggestions, syntax
+# highlighting, history-substring-search, etc. can't interfere.
+#
+#   "/path/to/AWA code/awa-shell"     then type `exit` to go back
+#
+# Your environment (PATH, conda/mamba, ...) is kept, because it's inherited
+# from the shell you start this from.
+
+export AWA_CODE=${0:A:h}
+# -d: skip the system-wide /etc/zsh files.  ZDOTDIR: read shell/.zshrc
+# instead of ~/.zshrc.
+exec env ZDOTDIR="$AWA_CODE/shell" zsh -d -i
