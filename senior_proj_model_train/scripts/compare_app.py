@@ -10,6 +10,7 @@ Train another model and restart the app to see it in the list.
 """
 
 from pathlib import Path
+import os
 
 import gradio as gr
 import torch
@@ -17,6 +18,8 @@ from peft import PeftModel
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
 from awa_model.train import load_config
+
+os.chdir(Path(__file__).resolve().parent.parent)
 
 
 def find_models():
