@@ -1,0 +1,24 @@
+# Qwen2.5 1.5B (Alibaba, base, general) + LoRA.
+# The general twin of Qwen2.5-Coder-1.5B: same model without the extra code training.
+
+name: qwen2.5-1.5b-lora
+model: Qwen/Qwen2.5-1.5B
+
+data:
+  train: data/train.jsonl
+  validation: data/validation.jsonl
+
+lora:
+  rank: 16
+  alpha: 32
+  dropout: 0.0
+  load_in_4bit: false
+
+training:
+  epochs: 3
+  learning_rate: 2.0e-4
+  batch_size: 8
+  max_seq_length: 1024
+  seed: 42
+
+output_dir: runs/qwen2.5-1.5b-lora

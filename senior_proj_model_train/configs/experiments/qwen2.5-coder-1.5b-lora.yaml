@@ -10,16 +10,16 @@ data:
   validation: data/validation.jsonl
 
 lora:
-  rank: 16              # size of the add-on; bigger = more capacity, more memory
-  alpha: 32             # how strongly the add-on counts; usually 2 x rank
+  rank: 16
+  alpha: 32
   dropout: 0.0
-  load_in_4bit: false   # true = QLoRA (less memory, a little less accurate)
+  load_in_4bit: false
 
 training:
   epochs: 3
-  learning_rate: 2.0e-4 # write "2.0e-4", not "2e-4": PyYAML reads 2e-4 as text
+  learning_rate: 2.0e-4
   batch_size: 8
-  max_seq_length: 1024  # tokens per example (prompt + completion)
+  max_seq_length: 1024
   seed: 42
 
 output_dir: runs/qwen2.5-coder-1.5b-lora
