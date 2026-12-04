@@ -1,0 +1,20 @@
+# Settings shared by every experiment. An experiment file only needs name, model and
+# output_dir; anything else it sets replaces the value here.
+
+data:
+  train: data/nl2bash_original/train.jsonl
+  validation: data/nl2bash_original/validation.jsonl
+  test: data/nl2bash_original/test.jsonl
+
+lora:
+  rank: 16
+  alpha: 32
+  dropout: 0.0
+  load_in_4bit: false
+
+training:
+  epochs: 3
+  learning_rate: 2.0e-4
+  batch_size: 8
+  max_seq_length: 1024
+  seed: 42

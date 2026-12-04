@@ -3,21 +3,7 @@
 name: qwen2.5-coder-1.5b-lr1e-4
 model: Qwen/Qwen2.5-Coder-1.5B
 
-data:
-  train: data/train.jsonl
-  validation: data/validation.jsonl
-
-lora:
-  rank: 16
-  alpha: 32
-  dropout: 0.0
-  load_in_4bit: false
+output_dir: runs/qwen2.5-coder-1.5b-lr1e-4
 
 training:
-  epochs: 3
   learning_rate: 1.0e-4
-  batch_size: 8
-  max_seq_length: 1024
-  seed: 42
-
-output_dir: runs/qwen2.5-coder-1.5b-lr1e-4
