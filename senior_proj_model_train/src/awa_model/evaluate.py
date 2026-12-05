@@ -20,9 +20,10 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 from awa_model.format import FEW_SHOT
 
 
-def load_test(config, limit=None):
-    """The test examples, or a fixed random sample of `limit` of them (same sample every time)."""
-    path = config["data"].get("test", "data/test.jsonl")
+def load_test(config, limit=None, test_path=None):
+    """The test examples, or a fixed random sample of `limit` of them (same sample every time).
+    test_path picks a different file than the config's test set."""
+    path = test_path or config["data"].get("test", "data/test.jsonl")
     if not Path(path).exists():
         raise FileNotFoundError(f"{path} not found. Run build_dataset.py first, "
                                 "from senior_proj_model_train/.")
@@ -55,9 +56,10 @@ def score(answers, references):
     }
 
 
-def evaluate(config, limit=None):
-    """Score one experiment's original and fine-tuned model, and save the results."""
-    examples = load_test(config, limit)
+def evaluate(config, limit=None, test_path=None, name="test"):
+    """Score one experiment's original and fine-tuned model, and save the results as
+    <name>_predictions.jsonl and <name>_metrics.json."""
+    examples = load_test(config, limit, test_path)
     prompts = [ex["prompt"] for ex in examples]
     references = [ex["completion"].strip() for ex in examples]
 
@@ -86,10 +88,10 @@ def evaluate(config, limit=None):
         results[kind] = score(outputs, references)
 
     out.mkdir(parents=True, exist_ok=True)
-    with open(out / "test_predictions.jsonl", "w") as f:
+    with open(out / f"{name}_predictions.jsonl", "w") as f:
         for i, prompt in enumerate(prompts):
             row = {"prompt": prompt, "reference": references[i]}
             row.update({kind: outputs[i] for kind, outputs in answers.items()})
             f.write(json.dumps(row) + "\n")
-    (out / "test_metrics.json").write_text(json.dumps(results, indent=2))
+    (out / f"{name}_metrics.json").write_text(json.dumps(results, indent=2))
     return results
