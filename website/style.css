@@ -1,0 +1,374 @@
+:root {
+  --bg: #f3eee2;        /* cream */
+  --ink: #111111;       /* black: the border */
+  /* --sun: rgb(from var(--text) calc(255 - r) calc(255 - g) calc(255 - b));   the exact inverse of the red: #25d6e3 */
+  --sun: White;        /* the red, for the sun's rays */
+  --letter: #4c4747;    /* the dim AWAWAWA letters in the background */
+  --text: #DA291C;
+  --muted: #DA291C;
+  --accent: #DA291C;
+  --bulb: #DA291C;                          /* softer orange for the light bulb */
+  --awa-size: clamp(6rem, min(28vw, 30vh), 22rem);   /* size of the big AWA; smaller on short screens so everything fits */
+}
+
+* {
+  box-sizing: border-box;
+}
+
+h1 {
+  font-family: "Inter Tight", sans-serif;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Oswald", sans-serif;          /* main text */
+}
+
+/* Black border around the whole page, on top of everything */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  border: clamp(8px, 1.2vw, 16px) solid var(--ink);
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Fill the whole screen; the content sits near the top, everything centered */
+.hero {
+  min-height: 100vh;
+  display: grid;
+  place-content: start center;    /* near the top, centered left-to-right */
+  justify-items: center;
+  grid-template-rows: auto auto auto 1fr;   /* title, tagline, button, then the V's take the leftover space */
+  gap: 1.5rem;
+  padding: clamp(2.5rem, 7vh, 5rem) 1.5rem clamp(1.5rem, 4vh, 3rem);
+  text-align: center;
+  position: relative;     /* on top of the letters... (use "sticky; top: 0" again with the bulb or sun) */
+  z-index: 1;
+  pointer-events: none;   /* ...but let the mouse reach them underneath */
+}
+
+/* About 28% of the window width, never smaller than 6rem or bigger than 22rem */
+.wordmark {
+  margin: 0;
+  font-size: var(--awa-size);
+  font-weight: 800;
+  letter-spacing: -0.04em;   /* tight spacing: very Swiss at big sizes */
+  line-height: 0.8;          /* trims the empty space above and below the letters, for a tight stack */
+}
+
+.cursor {
+  color: var(--accent);
+  animation: blink 1s steps(1) infinite;
+}
+
+@keyframes blink {
+  50% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cursor { animation: none; }
+}
+
+/* AWA with Autocomplete / Without / Amnesia stacked tightly underneath */
+.title {
+  display: grid;
+  justify-items: center;
+  gap: calc(var(--awa-size) * 0.06);
+}
+
+/* script.js sets each word's font size so it's exactly as wide as AWA */
+.expansion {
+  margin: 0;
+  font-family: "Inter Tight", sans-serif;
+  font-weight: 800;
+  line-height: 0.9;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.expansion span {
+  display: block;                 /* one word per line... */
+  width: max-content;             /* ...and only as wide as the word, so script.js can measure it */
+  margin-inline: auto;            /* centered */
+}
+
+.expansion b {
+  color: var(--text);             /* the A, W, A in red */
+  font-weight: inherit;
+}
+
+.tagline {
+  margin: 0;
+  padding: 0.15em 0.4em;
+  background: var(--bg);          /* cream strip so the sun's rays don't cut through the text */
+  color: var(--ink);
+  font-size: clamp(1rem, 2.5vw, 1.5rem);
+  max-width: calc(var(--awa-size) * 2.4);   /* wrap before it gets wider than the bulb's glass */
+}
+
+.download {
+  padding: 0.9rem 1.8rem;
+  border-radius: 0.5rem;
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 400;
+  text-decoration: none;
+  pointer-events: auto;   /* the button still needs to be clickable */
+}
+
+.download:hover {
+  filter: brightness(1.15);
+}
+
+/* A stack of V's at the bottom of the first screen, nudging people to scroll down.
+   They light up one after another, top to bottom; clicking scrolls to the demo. */
+.scroll-cue {
+  align-self: end;                /* the bottom of the screen, never on top of the button */
+  display: grid;
+  line-height: 0.6;               /* stack the V's tightly */
+  color: var(--text);
+  font-family: "Inter Tight", sans-serif;
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
+  font-weight: 800;
+  text-decoration: none;
+  pointer-events: auto;           /* clickable, even though the rest of the hero isn't */
+}
+
+.scroll-cue span {
+  animation: cue 1.6s ease-in-out infinite;
+}
+
+.scroll-cue span:nth-child(2) { animation-delay: 0.2s; }
+.scroll-cue span:nth-child(3) { animation-delay: 0.4s; }
+
+@keyframes cue {
+  0%, 100% { opacity: 0.15; }
+  40% { opacity: 1; }
+}
+
+html {
+  scroll-behavior: smooth;        /* glide down to the demo instead of jumping */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-cue span { animation: none; }
+  html { scroll-behavior: auto; }
+}
+
+/* The AWAWAWA background: a grid of letters covering the whole window */
+.letters {
+  position: fixed;
+  inset: 0;
+  display: grid;          /* script.js sets the number of columns and rows */
+  overflow: hidden;
+  color: transparent;     /* hidden until you hover over them */
+  font-family: "Workbench", monospace;       /* background letters */
+  font-size: 2rem;
+  user-select: none;
+}
+
+.letters span {
+  display: grid;
+  place-items: center;
+}
+
+/* A letter that just switched glows orange, then fades back */
+.letters span.glow {
+  animation: glow 0.8s ease-out;
+}
+
+@keyframes glow {
+  from { color: var(--accent); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .letters span.glow { animation: none; }
+}
+
+/* The light bulb: starts just below the screen and rises as you scroll.
+   script.js sets --rise from 0 (top of the page) to 1 (scrolled to the end). */
+.bulb {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: calc(var(--awa-size) * 3.8);
+  aspect-ratio: 325 / 503;                  /* the PNG's width / height */
+  /* At --rise 1 the middle of the glass (35% down the image) is at the middle of the screen.
+     At --rise 0 it's pushed down until its top edge is at the bottom of the screen. */
+  transform: translate(-50%, calc(-35% + (1 - var(--rise, 0)) * (50vh + 35%)));
+  background: var(--bulb);
+  -webkit-mask: url(assets/lightbulb.png) center / contain no-repeat;
+  mask: url(assets/lightbulb.png) center / contain no-repeat;   /* cut the orange to the bulb's shape */
+  pointer-events: none;
+}
+
+/* Multiply the grey photo onto the orange: light greys turn orange, dark parts stay dark */
+.bulb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  mix-blend-mode: multiply;
+  filter: brightness(1.3);                  /* lighter glass, so dark text reads well on it */
+}
+
+/* One screen of scrolling, which is what raises the bulb */
+.scroll-room {
+  height: 100vh;
+}
+
+/* Once the bulb is up, script.js adds "lit" to the page: switch to dark text on the orange */
+.wordmark,
+.tagline,
+.download {
+  transition: color 0.4s, background-color 0.4s;
+}
+
+.lit .wordmark,
+.lit .tagline {
+  color: var(--bg);
+}
+
+.lit .download {
+  background: var(--bg);
+  color: var(--bulb);
+}
+
+/* The rising sun (assets/sunrays.svg): starts below the screen and comes up as you scroll.
+   The SVG is used as a mask: the background color shows through its shape. */
+.sun {
+  position: fixed;
+  left: 50%;
+  bottom: 0;
+  width: max(100vw, 160vh);                 /* full width; wider on tall phone screens */
+  aspect-ratio: 2 / 1;                      /* the SVG is 2400 x 1200 */
+  /* --rise 0: just below the screen; 1: sitting on the bottom edge */
+  transform: translate(-50%, calc((1 - var(--rise, 0)) * 100%));
+  background: var(--sun);
+  -webkit-mask: url(assets/sunrays.svg) center / 100% 100% no-repeat;
+  mask: url(assets/sunrays.svg) center / 100% 100% no-repeat;
+  pointer-events: none;
+}
+
+/* "See it work": a terminal where script.js types commands and shows AWA's answers */
+.demo {
+  position: relative;             /* above the AWAWAWA letters */
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  gap: 1.25rem;
+  padding: 4rem 1.5rem 6rem;
+  text-align: center;
+}
+
+.demo-title {
+  margin: 0;
+  font-family: "Inter Tight", sans-serif;
+  font-size: clamp(2.5rem, 7vw, 5rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 0.9;
+  color: var(--ink);
+}
+
+.demo-hint {
+  margin: 0;
+  color: var(--ink);
+  font-size: 1.15rem;
+}
+
+kbd {
+  padding: 0.1em 0.45em;
+  border: 2px solid var(--ink);
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.85em;
+}
+
+.terminal {
+  width: min(100%, 52rem);
+  background: var(--ink);
+  color: var(--bg);
+  font-family: "JetBrains Mono", monospace;
+  font-size: clamp(0.8rem, 1.7vw, 1.05rem);
+  text-align: left;
+}
+
+.terminal-bar {
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid #333;
+  color: #888;
+  font-size: 0.8em;
+}
+
+.terminal-screen {
+  display: grid;
+  gap: 0.6em;
+  min-height: 9em;                /* room for the longest example, so the box doesn't jump around */
+  padding: 1.25rem 1rem 1.5rem;
+}
+
+.terminal .typed,
+.terminal .message {
+  white-space: pre-wrap;          /* keep the spaces in commands; wrap long lines */
+  overflow-wrap: anywhere;
+}
+
+.terminal .prompt,
+.terminal .danger {
+  color: var(--text);             /* red */
+  font-weight: 700;
+}
+
+.terminal .from {
+  color: #888;
+}
+
+/* The two demos, one above the other */
+.demo-grid {
+  display: grid;
+  gap: 3.5rem;
+  width: min(100%, 52rem);
+}
+
+.demo-card {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+}
+
+/* "01 Explain", "02 Autocomplete" */
+.demo-label {
+  margin: 0;
+  font-family: "Inter Tight", sans-serif;
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+
+.demo-label span {
+  color: var(--text);             /* the number in red */
+}
+
+/* Autocomplete's suggestion: the gray text after the cursor */
+.terminal .ghost {
+  color: #777;
+  white-space: pre;
+}
+
+/* A thin blinking cursor that takes no space, so the gray text sits right after it */
+.terminal .caret {
+  display: inline-block;
+  width: 0;
+  height: 1.15em;
+  border-left: 2px solid var(--text);
+  vertical-align: text-bottom;
+  animation: blink 1s steps(1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .terminal .caret { animation: none; }
+}
