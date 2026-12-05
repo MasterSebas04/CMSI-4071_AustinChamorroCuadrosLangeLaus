@@ -12,7 +12,7 @@
 
 export CUDA_VISIBLE_DEVICES=${GPU:-0}
 
-[ -f data/test.jsonl ] || { echo "data/test.jsonl missing: run 'python build_dataset.py' here first"; exit 1; }
+# [ -f data/test.jsonl ] || { echo "data/test.jsonl missing: run 'python build_dataset.py' here first"; exit 1; }
 python -c "import sacrebleu, matplotlib" 2>/dev/null || { echo "Run 'pip install sacrebleu matplotlib' first"; exit 1; }
 
 configs=("$@")

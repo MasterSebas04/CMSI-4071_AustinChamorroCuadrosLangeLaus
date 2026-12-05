@@ -36,15 +36,13 @@ body::after {
   z-index: 2;
 }
 
-/* Fill the whole screen; the content sits near the top, everything centered */
+/* Left side of the page: AWA, the three words, the tagline and the button, all centered */
 .hero {
-  min-height: 100vh;
   display: grid;
-  place-content: start center;    /* near the top, centered left-to-right */
+  place-content: center;
   justify-items: center;
-  grid-template-rows: auto auto auto 1fr;   /* title, tagline, button, then the V's take the leftover space */
   gap: 1.5rem;
-  padding: clamp(2.5rem, 7vh, 5rem) 1.5rem clamp(1.5rem, 4vh, 3rem);
+  padding: clamp(1.5rem, 4vh, 3rem) 1.5rem;
   text-align: center;
   position: relative;     /* on top of the letters... (use "sticky; top: 0" again with the bulb or sun) */
   z-index: 1;
@@ -111,18 +109,40 @@ body::after {
 }
 
 .download {
-  padding: 0.9rem 1.8rem;
+  padding: 0.55em 1.3em;          /* in em, so the button grows with its text */
   border-radius: 0.5rem;
   background: var(--accent);
   color: var(--bg);
-  font-weight: 400;
+  font-family: "Inter Tight", sans-serif;                  /* same font as AWA */
+  font-size: clamp(1.25rem, calc(var(--awa-size) * 0.12), 2.25rem);   /* grows with AWA */
+  font-weight: 800;
+  letter-spacing: -0.02em;                   /* hard black shadow so it pops */
   text-decoration: none;
   pointer-events: auto;   /* the button still needs to be clickable */
+  display: inline-flex;   /* logos and text in a row, lined up in the middle */
+  align-items: center;
+  gap: 0.4em;
 }
 
 .download:hover {
   filter: brightness(1.15);
 }
+
+/* The Linux and Apple logos on the button, in white. They're Simple Icons SVGs used as
+   masks, so the white background shows through each logo's shape. */
+.download .logo {
+  width: 1em;
+  height: 1em;
+  background: #fff;
+  mask: var(--icon) center / contain no-repeat;
+}
+
+.download .logo-apple {
+  margin-right: 0.2em;            /* a little extra space before the word */
+}
+
+.logo-linux { --icon: url(https://cdn.jsdelivr.net/npm/simple-icons@13.0.0/icons/linux.svg); }
+.logo-apple { --icon: url(assets/Apple_logo_black.svg); }
 
 /* A stack of V's at the bottom of the first screen, nudging people to scroll down.
    They light up one after another, top to bottom; clicking scrolls to the demo. */
@@ -258,9 +278,10 @@ html {
   position: relative;             /* above the AWAWAWA letters */
   z-index: 1;
   display: grid;
+  align-content: center;          /* centered top-to-bottom on the right side */
   justify-items: center;
   gap: 1.25rem;
-  padding: 4rem 1.5rem 6rem;
+  padding: clamp(1.5rem, 4vh, 3rem) 1.5rem;
   text-align: center;
 }
 
@@ -329,7 +350,7 @@ kbd {
 /* The two demos, one above the other */
 .demo-grid {
   display: grid;
-  gap: 3.5rem;
+  gap: 2rem;
   width: min(100%, 52rem);
 }
 
@@ -371,4 +392,25 @@ kbd {
 
 @media (prefers-reduced-motion: reduce) {
   .terminal .caret { animation: none; }
+}
+
+/* One page: AWA on the left (a bit more than half), the two terminals stacked on the right.
+   On narrow screens like phones there isn't room, so they stack instead: AWA first. */
+.page {
+  display: grid;
+  min-height: 100vh;
+}
+
+@media (min-width: 900px) {
+  .page {
+    grid-template-columns: 58fr 42fr;    /* left side gets 58% */
+  }
+
+  :root {
+    --awa-size: clamp(6rem, min(20vw, 30vh), 22rem);   /* sized to fit the left side */
+  }
+
+  .terminal {
+    font-size: clamp(0.75rem, 1.05vw, 0.95rem);        /* a bit smaller to fit the right side */
+  }
 }

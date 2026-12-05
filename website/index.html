@@ -14,6 +14,7 @@
   <div class="letters" aria-hidden="true"></div>   <!-- the AWAWAWA background, filled in by script.js -->
   <!-- <div class="bulb" aria-hidden="true"><img src="assets/lightbulb.png" alt=""></div> -->
   <!-- <div class="sun" aria-hidden="true"></div> -->   <!-- assets/sunrays.svg, rises as you scroll -->
+  <div class="page">   <!-- one screen: AWA on the left, the two terminals on the right -->
   <main class="hero">
     <div class="title">
       <h1 class="wordmark">AWA</h1>
@@ -25,15 +26,20 @@
     </div>
     <p class="tagline">Explain any shell command, right in your terminal.</p>
     <!-- Always points to the newest GitHub release; it 404s until the first release has this file. -->
-    <a class="download" href="https://github.com/MasterSebas04/CMSI-4071_AustinChamorroCuadrosLangeLaus/releases/latest/download/awa-linux-x86_64.tar.gz">Download for Linux</a>
+    <a class="download" href="https://github.com/MasterSebas04/CMSI-4071_AustinChamorroCuadrosLangeLaus/releases/latest/download/awa-linux-x86_64.tar.gz">
+      <span class="logo logo-linux" aria-hidden="true"></span>
+      <!-- <span class="logo logo-apple" aria-hidden="true"></span> -->
+      Download
+    </a>
+    <!-- Not needed while everything fits on one screen:
     <a class="scroll-cue" href="#demo" aria-label="Scroll down to see it work">
       <span>V</span><span>V</span><span>V</span>
-    </a>
+    </a> -->
   </main>
   <!-- <div class="scroll-room"></div> -->   <!-- empty space to scroll through while the bulb/sun rises -->
 
   <section class="demo" id="demo">
-    <h2 class="demo-title">See it work</h2>
+    <!-- <h2 class="demo-title">See it work</h2> -->
     <div class="demo-grid">
 
       <article class="demo-card">
@@ -62,5 +68,6 @@
 
     </div>
   </section>
+  </div>   <!-- .page -->
 </body>
 </html>
