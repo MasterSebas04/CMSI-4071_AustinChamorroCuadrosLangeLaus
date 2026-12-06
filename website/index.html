@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AWA</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@800&family=JetBrains+Mono:wght@400;700&family=Oswald&display=swap" rel="stylesheet">  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+
+</head>
+<body>
+  <div class="letters" aria-hidden="true"></div>   <!-- the AWAWAWA background, filled in by script.js -->
+  <!-- <div class="bulb" aria-hidden="true"><img src="assets/lightbulb.png" alt=""></div> -->
+  <!-- <div class="sun" aria-hidden="true"></div> -->   <!-- assets/sunrays.svg, rises as you scroll -->
+  <div class="page">   <!-- one screen: AWA on the left, the two terminals on the right -->
+  <main class="hero">
+    <div class="title">
+      <h1 class="wordmark">AWA</h1>
+      <p class="expansion">   <!-- script.js sizes each word to be exactly as wide as AWA -->
+        <span><b>A</b>utocomplete</span>
+        <span><b>W</b>ithout</span>
+        <span><b>A</b>mnesia</span>
+      </p>
+    </div>
+    <p class="tagline">Explain any shell command, right in your terminal.</p>
+    <!-- Always points to the newest GitHub release; it 404s until the first release has this file. -->
+    <a class="download" href="https://github.com/MasterSebas04/CMSI-4071_AustinChamorroCuadrosLangeLaus/releases/latest/download/awa-linux-x86_64.tar.gz">
+      <span class="logo logo-linux" aria-hidden="true"></span>
+      <!-- <span class="logo logo-apple" aria-hidden="true"></span> -->
+      Download
+    </a>
+    <!-- Not needed while everything fits on one screen:
+    <a class="scroll-cue" href="#demo" aria-label="Scroll down to see it work">
+      <span>V</span><span>V</span><span>V</span>
+    </a> -->
+  </main>
+  <!-- <div class="scroll-room"></div> -->   <!-- empty space to scroll through while the bulb/sun rises -->
+
+  <section class="demo" id="demo">
+    <!-- <h2 class="demo-title">See it work</h2> -->
+    <div class="demo-grid">
+
+      <article class="demo-card">
+        <h3 class="demo-label"><span>01</span> Explain</h3>
+        <p class="demo-hint">Type a command, then press <kbd>Ctrl</kbd>+<kbd>X</kbd> <kbd>e</kbd></p>
+        <div class="terminal" id="explain-demo" role="img" aria-label="A terminal where AWA explains shell commands in plain English">
+          <div class="terminal-bar">zsh</div>
+          <div class="terminal-screen">   <!-- script.js types the commands and answers here -->
+            <div><span class="prompt">~ $</span> <span class="typed"></span><span class="caret"></span></div>
+            <div class="message"></div>
+          </div>
+        </div>
+      </article>
+
+      <article class="demo-card">
+        <h3 class="demo-label"><span>02</span> Autocomplete</h3>
+        <p class="demo-hint">Start typing: the rest appears in gray, from man pages and your own history. Press <kbd>→</kbd> to accept.</p>
+        <div class="terminal" id="complete-demo" role="img" aria-label="A terminal where AWA suggests the rest of a command in gray and explains its flags">
+          <div class="terminal-bar">zsh</div>
+          <div class="terminal-screen">
+            <div><span class="prompt">~ $</span> <span class="typed"></span><span class="caret"></span><span class="ghost"></span></div>
+            <div class="message"></div>
+          </div>
+        </div>
+      </article>
+
+    </div>
+  </section>
+  </div>   <!-- .page -->
+</body>
+</html>

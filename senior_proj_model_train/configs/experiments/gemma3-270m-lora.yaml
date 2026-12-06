@@ -1,0 +1,7 @@
+# Gemma 3 270M (Google, base, general) + LoRA.
+# The smallest model in the lineup. Gated: accept the license on Hugging Face first.
+
+name: gemma3-270m-lora
+model: google/gemma-3-270m
+
+output_dir: runs/gemma3-270m-lora

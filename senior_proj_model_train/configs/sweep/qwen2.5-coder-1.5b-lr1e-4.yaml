@@ -1,0 +1,9 @@
+# Sweep: same as experiments/qwen2.5-coder-1.5b-lora.yaml, only the learning rate changes.
+
+name: qwen2.5-coder-1.5b-lr1e-4
+model: Qwen/Qwen2.5-Coder-1.5B
+
+output_dir: runs/qwen2.5-coder-1.5b-lr1e-4
+
+training:
+  learning_rate: 1.0e-4

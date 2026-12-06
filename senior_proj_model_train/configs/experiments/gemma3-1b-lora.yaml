@@ -1,0 +1,7 @@
+# Gemma 3 1B (Google, base, general) + LoRA.
+# "-pt" = pretrained, the base version (not the chat-tuned "-it"). Gated: accept the license first.
+
+name: gemma3-1b-lora
+model: google/gemma-3-1b-pt
+
+output_dir: runs/gemma3-1b-lora

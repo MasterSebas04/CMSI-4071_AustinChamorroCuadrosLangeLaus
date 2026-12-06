@@ -1,0 +1,7 @@
+# SmolLM2 360M (Hugging Face, base, general) + LoRA.
+# One of the smallest: how small can a model be and still explain commands?
+
+name: smollm2-360m-lora
+model: HuggingFaceTB/SmolLM2-360M
+
+output_dir: runs/smollm2-360m-lora

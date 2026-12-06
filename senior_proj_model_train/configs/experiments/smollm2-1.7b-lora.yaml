@@ -1,0 +1,6 @@
+# SmolLM2 1.7B (Hugging Face, base, general) + LoRA.
+
+name: smollm2-1.7b-lora
+model: HuggingFaceTB/SmolLM2-1.7B
+
+output_dir: runs/smollm2-1.7b-lora

@@ -1,0 +1,7 @@
+# Qwen2.5 0.5B (Alibaba, base, general) + LoRA.
+# The general twin of Qwen2.5-Coder-0.5B: same model without the extra code training.
+
+name: qwen2.5-0.5b-lora
+model: Qwen/Qwen2.5-0.5B
+
+output_dir: runs/qwen2.5-0.5b-lora

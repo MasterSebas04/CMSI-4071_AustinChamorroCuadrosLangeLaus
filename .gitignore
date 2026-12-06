@@ -5,3 +5,10 @@ senior_proj_model_train/data/
 senior_proj_model_train/runs/
 
 .env
+.DS_Store
+
+*.gguf
+# the shipped Ollama model is committed through Git LFS (see .gitattributes)
+!senior_proj_model_train/ollama/awa-explain.gguf
+target/
+target/

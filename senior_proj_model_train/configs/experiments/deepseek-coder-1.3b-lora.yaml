@@ -1,0 +1,7 @@
+# DeepSeek-Coder 1.3B (DeepSeek, base, trained on code) + LoRA.
+# A code model from a different company than Qwen.
+
+name: deepseek-coder-1.3b-lora
+model: deepseek-ai/deepseek-coder-1.3b-base
+
+output_dir: runs/deepseek-coder-1.3b-lora

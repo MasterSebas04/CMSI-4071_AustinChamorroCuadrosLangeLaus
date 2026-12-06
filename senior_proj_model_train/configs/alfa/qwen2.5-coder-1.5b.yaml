@@ -1,0 +1,8 @@
+name: qwen2.5-coder-1.5b-alfa
+model: Qwen/Qwen2.5-Coder-1.5B
+output_dir: runs/alfa/qwen2.5-coder-1.5b
+
+data:
+  train: data/nl2bash_alfa/train.jsonl
+  validation: data/nl2bash_alfa/validation.jsonl
+  test: data/nl2bash_alfa/test.jsonl

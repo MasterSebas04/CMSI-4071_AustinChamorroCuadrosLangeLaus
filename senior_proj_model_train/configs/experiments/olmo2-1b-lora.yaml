@@ -1,0 +1,7 @@
+# OLMo 2 1B (AI2, base, general) + LoRA.
+# Fully open: the weights, training data and training code are all public.
+
+name: olmo2-1b-lora
+model: allenai/OLMo-2-0425-1B
+
+output_dir: runs/olmo2-1b-lora

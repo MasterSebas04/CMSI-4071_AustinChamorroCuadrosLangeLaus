@@ -1,7 +1,7 @@
 """Compare two models side by side: type a bash command, both explain it.
 
 Run from senior_proj_model_train/:
-    CUDA_VISIBLE_DEVICES=0 python scripts/compare_app.py
+    CUDA_VISIBLE_DEVICES=0 python scripts/compare_gradio_app.py
 then open the link it prints (VS Code forwards the port for you).
 
 Every config in configs/experiments/ shows up in the dropdowns as the original
@@ -10,13 +10,17 @@ Train another model and restart the app to see it in the list.
 """
 
 from pathlib import Path
+import os
 
 import gradio as gr
 import torch
 from peft import PeftModel
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
+from awa_model.format import FEW_SHOT, make_prompt
 from awa_model.train import load_config
+
+os.chdir(Path(__file__).resolve().parent.parent)
 
 
 def find_models():
@@ -55,7 +59,9 @@ def explain(label, command):
     except Exception as e:                       # e.g. Qwen3.5 doesn't load this way yet
         return f"Couldn't load this model: {e}"
 
-    prompt = "Bash: " + command + "\nEnglish:"    # must match the training data exactly
+    prompt = make_prompt(command)                 # the same format the models were trained on
+    if MODELS[label][1] is None:                  # original model: instruction + examples first
+        prompt = FEW_SHOT + prompt
     inputs = tokenizer(prompt, return_tensors="pt").to("cuda")
     with torch.no_grad():
         out = model.generate(**inputs, max_new_tokens=100, do_sample=False,

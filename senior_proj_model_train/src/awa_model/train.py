@@ -14,9 +14,17 @@ from trl import SFTConfig, SFTTrainer
 
 
 def load_config(path):
-    """Read an experiment YAML file into a dict."""
+    """Read configs/defaults.yaml, then the experiment file on top of it. The experiment wins."""
+    with open("configs/defaults.yaml") as f:
+        config = yaml.safe_load(f)
     with open(path) as f:
-        return yaml.safe_load(f)
+        experiment = yaml.safe_load(f)
+    for key, value in experiment.items():
+        if isinstance(value, dict):
+            config.setdefault(key, {}).update(value)   # override only the settings it lists
+        else:
+            config[key] = value
+    return config
 
 
 def load_data(config):
@@ -30,6 +38,8 @@ def load_data(config):
     train_data = load_dataset("json", data_files=config["data"]["train"], split="train")
     validation_data = load_dataset("json", data_files=config["data"]["validation"], split="train")
     return train_data, validation_data
+
+
 
 
 def train(config):
