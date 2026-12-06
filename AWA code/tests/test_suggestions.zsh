@@ -135,6 +135,42 @@ check "% in input is literal, not a wildcard"        "echo 50%" "$(cmd_of "$(_aw
 seed "echo abc" 0 $T/dirA
 check "_ in input is literal, not a wildcard"        "no" "$(yes_if _awa_history_suggest "echo a_")"
 
+# --- what you usually run after your last command (_awa_load_next) ---------------
+section "after the previous command (_awa_load_next)"
+# seed_in SESSION COMMAND EXIT_CODE  ->  one row, as if run in terminal SESSION
+seed_in() {
+  _awa_sql "INSERT INTO commands (command, cwd, exit_code, session)
+            VALUES ($(_awa_sql_quote "$2"), '', $3, $(_awa_sql_quote "$1"));"
+}
+
+clear_history
+repeat 3 seed "git checkout main" 0 ''          # the most used "git c..." overall
+seed_in s1 "git add ." 0
+seed_in s1 "git commit -m wip" 0
+_awa_load_next "git add ."
+check "what followed the last command wins"      "git commit -m wip" "$(_awa_history_suggest "git c")"
+_AWA_NEXT=()
+check "without it, most used wins (as before)"   "git checkout main" "$(_awa_history_suggest "git c")"
+
+clear_history
+seed_in s1 "git add ." 0
+seed_in s2 "npm run dev" 0                      # another terminal, in between
+seed_in s1 "git commit -m wip" 0
+_awa_load_next "git add ."
+check "two terminals don't mix"                  "git commit -m wip" "${(j:|:)_AWA_NEXT}"
+
+clear_history
+seed_in s1 "git add ." 0; seed_in s1 "git commit -m fix" 0
+seed_in s1 "git add ." 0; seed_in s1 "git commit -m wip" 0
+seed_in s1 "git add ." 0; seed_in s1 "git commit -m wip" 0
+seed_in s1 "git add ." 0; seed_in s1 "git comit -m x" 1     # a typo that failed
+_awa_load_next "git add ."
+check "most often first, failed ones left out"   "git commit -m wip|git commit -m fix" "${(j:|:)_AWA_NEXT}"
+
+seed "ls /etc" 0 ''
+check "nothing in the list matches: normal history" "ls /etc" "$(_awa_history_suggest "ls /")"
+_AWA_NEXT=()                                    # don't affect the tests below
+
 # --- importing an existing zsh history file ---------------------------------------
 section "history import (awa-import)"
 clear_history
