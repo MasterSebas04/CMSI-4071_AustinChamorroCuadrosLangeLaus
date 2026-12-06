@@ -108,8 +108,16 @@ body::after {
   max-width: calc(var(--awa-size) * 2.4);   /* wrap before it gets wider than the bulb's glass */
 }
 
+/* Download and GitHub buttons in one row; they wrap onto two lines on narrow screens */
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1rem;
+}
+
 .download {
-  padding: 0.55em 1.3em;          /* in em, so the button grows with its text */
+  padding: 0.55em 1.3em;         /* in em, so the button grows with its text */
   border-radius: 0.5rem;
   background: var(--accent);
   color: var(--bg);
