@@ -1,0 +1,9 @@
+# Sweep: same as experiments/qwen2.5-coder-1.5b-lora.yaml, but 2 epochs instead of 3.
+
+name: qwen2.5-coder-1.5b-2ep
+model: Qwen/Qwen2.5-Coder-1.5B
+
+output_dir: runs/qwen2.5-coder-1.5b-2ep
+
+training:
+  epochs: 2

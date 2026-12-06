@@ -2,7 +2,8 @@
 
     python scripts/compare.py
 
-Reads runs/*/test_metrics.json (made by scripts/evaluate.py) and writes:
+Reads the test_metrics.json of every run in configs/experiments/ (the model comparison; the
+tuning runs from configs/sweep/ are left out) and writes:
     runs/comparison.csv         every model's scores, best first
     runs/comparison.png         original vs fine-tuned, per model
     runs/size_vs_quality.png    model size vs fine-tuned score
@@ -15,6 +16,7 @@ from pathlib import Path
 import matplotlib
 matplotlib.use("Agg")                 # no screen on the server: draw straight to a file
 import matplotlib.pyplot as plt
+import yaml
 
 FINE_TUNED, ORIGINAL = "#257de0", "#f47230"     # blue, orange
 plt.rcParams.update({
@@ -23,8 +25,15 @@ plt.rcParams.update({
     "axes.spines.top": False, "axes.spines.right": False, "legend.frameon": False,
 })
 
+# Only the model comparison: the run folders of configs/experiments/, not the tuning runs
+experiments = set()
+for config in Path("configs/experiments").glob("*.yaml"):
+    experiments.add(yaml.safe_load(config.read_text())["output_dir"])
+
 rows = []
 for path in sorted(Path("runs").glob("*/test_metrics.json")):
+    if str(path.parent) not in experiments:
+        continue
     m = json.loads(path.read_text())
     tuned = m.get("fine_tuned", {})
     rows.append({
