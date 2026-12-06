@@ -108,12 +108,20 @@ body::after {
   max-width: calc(var(--awa-size) * 2.4);   /* wrap before it gets wider than the bulb's glass */
 }
 
-/* Download and GitHub buttons in one row; they wrap onto two lines on narrow screens */
+/* Download and GitHub buttons in one row, both as wide as the wider one */
 .buttons {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 1rem;
+  display: grid;
+  grid-auto-flow: column;         /* side by side */
+  grid-auto-columns: 1fr;         /* equal columns, sized to the widest button */
+  gap: 4rem;
+}
+
+/* On narrow screens, stack them instead (still the same width) */
+@media (max-width: 30rem) {
+  .buttons {
+    grid-auto-flow: row;
+    gap: 1rem;
+  }
 }
 
 .download {
@@ -129,6 +137,7 @@ body::after {
   pointer-events: auto;   /* the button still needs to be clickable */
   display: inline-flex;   /* logos and text in a row, lined up in the middle */
   align-items: center;
+  justify-content: center;   /* keep logo + text centered when the button is stretched wider */
   gap: 0.4em;
 }
 
