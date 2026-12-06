@@ -143,6 +143,7 @@ body::after {
 
 .logo-linux { --icon: url(https://cdn.jsdelivr.net/npm/simple-icons@13.0.0/icons/linux.svg); }
 .logo-apple { --icon: url(assets/Apple_logo_black.svg); }
+.logo-github { --icon: url(https://cdn.jsdelivr.net/npm/simple-icons@13.0.0/icons/github.svg); }
 
 /* A stack of V's at the bottom of the first screen, nudging people to scroll down.
    They light up one after another, top to bottom; clicking scrolls to the demo. */
