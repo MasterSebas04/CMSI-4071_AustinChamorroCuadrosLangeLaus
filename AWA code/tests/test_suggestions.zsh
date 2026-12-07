@@ -25,7 +25,7 @@ section "man-page flags (_ghost_from_man)"
 if man -w ls &>/dev/null; then
   r=$(_ghost_from_man "ls --al")
   check "ls --al completes to --all"                 "ls --all" "$(cmd_of $r)"
-  check "description comes from the man page"        "do not ignore entries starting with ." "$(desc_of $r)"
+  check "description names every form of the option" "-a, --all: do not ignore entries starting with ." "$(desc_of $r)"
   check "ls --block completes, dropping =SIZE"       "ls --block-size" "$(cmd_of "$(_ghost_from_man "ls --block")")"
   check "earlier words are kept"                     "ls -l --all" "$(cmd_of "$(_ghost_from_man "ls -l --al")")"
   check "not a flag: no suggestion"                  "no" "$(yes_if _ghost_from_man "ls Doc")"
@@ -70,6 +70,28 @@ if man -w ls &>/dev/null; then
         "cd /tmp; sudo ls --all" "$(cmd_of "$(_ghost_from_man "cd /tmp; sudo ls --al")")"
   check "flag right after a pipe: no suggestion (ls | --x)" \
         "no" "$(yes_if _ghost_from_man "ls | --x")"
+
+  # The command name becomes a cache file name: it must never escape the cache.
+  check "a path uses its file name's page (/usr/bin/ls --al)" \
+        "/usr/bin/ls --all" "$(cmd_of "$(_ghost_from_man "/usr/bin/ls --al")")"
+  check "quoted command name works ('ls' --al)" \
+        "'ls' --all" "$(cmd_of "$(_ghost_from_man "'ls' --al")")"
+  mkdir -p $T/cache/escape-check
+  _ghost_from_man "../escape-check/evil --x" >/dev/null
+  _ghost_from_man "../../evil2 --x" >/dev/null
+  _ghost_from_man '$HOME --x' >/dev/null
+  _ghost_from_man ".hidden --x" >/dev/null
+  # (paths become their file name, so evil.flags inside the cache is fine)
+  check "nothing written outside the cache folder" \
+        "" "$(find $T -path $XDG_CACHE_HOME/async-ghost -prune -o -name '*.flags' -print)"
+  check "no hidden or \$var cache files" \
+        "" "$(find $XDG_CACHE_HOME/async-ghost -name '.*' -o -name '*HOME*')"
+  check "no nested folders inside the cache" \
+        "" "$(find $XDG_CACHE_HOME/async-ghost -mindepth 1 -type d)"
+  check "a leading - is never passed to man (--x --y)" \
+        "no" "$(yes_if _ghost_from_man "--x --y")"
+  check "unsafe names are refused by the cache helper too" \
+        "no" "$(yes_if _ghost_flags_file ../x)"
 else
   print "  skip   man pages not installed"
 fi
@@ -256,6 +278,24 @@ seed "ls -lart" 0 $T/dirA
 check "history is used when no flag matches"         "ls -lart" "$(cmd_of "$(backend "ls -l")")"
 check "nothing matches: empty output"                "" "$(backend "zzzz")"
 
+# A complete flag with nothing to complete still gets its description; the
+# "suggestion" is the line itself, so there's nothing to accept.
+if man -w mkdir &>/dev/null; then
+  clear_history
+  r=$(backend "mkdir -p")
+  check "complete flag: the line comes back unchanged"   "mkdir -p" "$(cmd_of $r)"
+  check "complete flag: its description is shown" \
+        "-p, --parents: no error if existing, make parent directories as needed, with their file modes unaffected by any -m option" "$(desc_of $r)"
+  check "bundled complete flags are each described (ls -la)" \
+        "-l: use a long listing format${GHOST_DESC_SEP}-a, --all: do not ignore entries starting with ." "$(desc_of "$(backend "ls -la")")"
+  check "after a space: nothing (the flag is done)"     "" "$(backend "mkdir -p ")"
+  check "undocumented flag: nothing"                     "" "$(backend "ls --zzz")"
+  seed "mkdir -p src/utils" 0 $T/dirA
+  check "a history suggestion still wins over the description" \
+        "mkdir -p src/utils" "$(cmd_of "$(backend "mkdir -p")")"
+  clear_history
+fi
+
 # --- describing a suggestion by its flags (_ghost_explain_flags) -------------------
 section "flag explanations (_ghost_explain_flags)"
 # Flags come back separated by GHOST_DESC_SEP; show them joined with " | ".
@@ -264,15 +304,19 @@ if man -w ls &>/dev/null; then
   check "history suggestion is described by its flags" \
         "-l: use a long listing format" "${$(desc_of "$(backend "ls -l")")%%$GHOST_DESC_SEP*}"
   check "bundled short flags are split (-la)" \
-        "-l: use a long listing format | -a: do not ignore entries starting with ." "$(explain "ls" "ls -la")"
+        "-l: use a long listing format | -a, --all: do not ignore entries starting with ." "$(explain "ls" "ls -la")"
+  check "short and long forms are both named (--all -> -a, --all)" \
+        "-a, --all: do not ignore entries starting with ." "$(explain "ls" "ls --all")"
+  check "a value part is dropped from each form (-w, --width=COLS)" \
+        "-w, --width:" "$(explain "ls" "ls -w 80" | cut -d' ' -f1,2)"
   check "long flags; =value is ignored (--color=auto)" \
         "--color: color the output WHEN; more info below" "$(explain "ls" "ls --color=auto")"
   check "flags already typed aren't explained again" \
-        "-a: do not ignore entries starting with ." "$(explain "ls -l " "ls -l -a")"
+        "-a, --all: do not ignore entries starting with ." "$(explain "ls -l " "ls -l -a")"
   check "wrappers are skipped (sudo ls -a)" \
-        "-a: do not ignore entries starting with ." "$(explain "sudo" "sudo ls -a")"
+        "-a, --all: do not ignore entries starting with ." "$(explain "sudo" "sudo ls -a")"
   check "pipeline: the last command's page (ls | grep -i)" \
-        "yes" "$(yes_if test "$(explain "ls | gr" "ls | grep -i x")" != "${$(explain "ls | gr" "ls | grep -i x")#-i: Ignore case}")"
+        "yes" "$(yes_if test "$(explain "ls | gr" "ls | grep -i x")" != "${$(explain "ls | gr" "ls | grep -i x")#-i, --ignore-case: Ignore case}")"
   check "no flags: no description"                    "" "$(explain "cd" "cd ~/code")"
   check "undocumented flags are left out"             "" "$(explain "ls" "ls --zzz")"
   r=$(explain "ls" "ls --quoting-style=c")

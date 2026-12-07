@@ -38,7 +38,7 @@ start async-ghost
 keys "ls"; out=$(wait_screen)
 check "suggestion appears for 'ls'"            yes "$(yes_if test "${out}" != "${out#*-la}")"
 check "description appears under it"           yes "$(yes_if test "${out}" != "${out#*long listing}")"
-check "each flag gets its own # line"          yes "$(yes_if test "${out}" != "${out#*\# -l:*\# -a:}")"
+check "each flag gets its own # line"          yes "$(yes_if test "${out}" != "${out#*\# -l:*\# -a, --all:}")"
 check "no literal \\n drawn on screen"          no "$(yes_if test "${out}" != "${out#*\\n}")"
 keys "$RIGHT$ENTER"; sleep 0.5
 check "Right arrow accepts the suggestion"     "ls -la" "$(last)"
@@ -52,6 +52,14 @@ screen >/dev/null
 keys "l"; out=$(wait_screen)
 check "1 character: no suggestion (GHOST_MINLEN)" no "$(yes_if test "${out}" != "${out#*-la}")"
 keys "$CTRL_U"
+
+# A complete flag: its description shows, but there's nothing to accept.
+screen >/dev/null
+# (mkdir, not ls: the test history source above suggests "ls -la" for "ls -l")
+keys "mkdir -p"; out=$(wait_screen)
+check "complete flag shows its description (mkdir -p)" yes "$(yes_if test "${out}" != "${out#*\# -p, --parents:}")"
+keys "$RIGHT$ENTER"; sleep 0.5               # runs `mkdir -p` (no folder: a harmless error)
+check "Right arrow accepts nothing for it"     "mkdir -p" "$(last)"
 
 keys "ls"; sleep 1.2; screen >/dev/null   # suggestion is showing now
 keys $'\x7f'; out=$(wait_screen)
