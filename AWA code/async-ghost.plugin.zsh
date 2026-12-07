@@ -260,7 +260,9 @@ _ghost_show() {
 _ghost_cancel() {
   if [[ -n $GHOST_FD ]]; then
     zle -F "$GHOST_FD" 2>/dev/null             # remove the fd handler
-    exec {GHOST_FD}<&- 2>/dev/null             # close our read end
+    # Close our read end. The braces matter: `exec ... 2>/dev/null` would send
+    # the whole shell's error messages to /dev/null from then on.
+    { exec {GHOST_FD}<&- } 2>/dev/null
     GHOST_FD=""
   fi
   if [[ -n $GHOST_PID ]]; then
@@ -357,7 +359,8 @@ bindkey '^[[C' _ghost_accept
 # Clear ghost state when a line is accepted.
 _ghost_reset() {
   _ghost_cancel
-  [[ -n $GHOST_SUGGESTION ]] && zle -M ""      # don't leave the description behind
+  # No `zle -M ""` here: zsh erases the description itself when the line ends,
+  # and a message set this late makes it skip drawing the next prompt.
   POSTDISPLAY=""; GHOST_SUGGESTION=""; GHOST_DESC=""; GHOST_BUFFER=""
 }
 add-zle-hook-widget line-finish _ghost_reset

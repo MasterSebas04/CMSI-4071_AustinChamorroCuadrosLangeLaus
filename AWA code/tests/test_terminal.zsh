@@ -84,6 +84,17 @@ run "sleep 30 &!"
 keys "ls"; keys "x"; sleep 0.5; keys "$CTRL_U"
 run "kill -0 \$! 2>/dev/null && print alive >| $T/job || print dead >| $T/job"
 check "typing doesn't kill the user's background job (\$! bug)" alive "$(<$T/job)"
+
+# Enter while a suggestion is showing: "ls" runs, and the next prompt is drawn.
+keys "ls"; wait_screen >/dev/null; keys "$ENTER"; out=$(wait_screen)
+check "Enter with a suggestion showing runs only what was typed" "ls" "$(last)"
+check "the prompt comes back after that"       yes "$(yes_if test "${out}" != "${out%> *}")"
+
+# A slow backend, so the next key always cancels a request that's still running.
+run "_ghost_backend() { sleep 1 }"
+keys "ls"; sleep 0.2; keys "x"; sleep 0.2; keys "$CTRL_U"
+run "[[ -t 2 ]] && print yes >| $T/err || print no >| $T/err"
+check "cancelling a request doesn't hide error messages" yes "$(<$T/err)"
 stop
 
 # --- together with keycatch, in both load orders -----------------------------------
