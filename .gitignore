@@ -12,3 +12,6 @@ senior_proj_model_train/runs/
 !senior_proj_model_train/ollama/awa-explain.gguf
 target/
 target/
+
+# install.sh: cargo output when the awa-client build fails
+.install-cargo.log
