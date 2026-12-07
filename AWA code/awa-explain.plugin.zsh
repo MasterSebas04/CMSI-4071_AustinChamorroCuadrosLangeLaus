@@ -8,6 +8,7 @@
 # Use:
 #   type a command, press Ctrl-X then e            explanation appears under the prompt
 #   awa-explain 'tar -czf backup.tar.gz src/'      same thing, as a command
+#   awa-explanations [n]                           show your last n saved explanations (default 10)
 #
 # Where an answer comes from, fastest first (SRS 2.2.1.2):
 #   rule   the table below, for simple commands
@@ -21,6 +22,17 @@ zmodload zsh/datetime 2>/dev/null          # $EPOCHREALTIME, for timing answers
 
 typeset -gx AWA_MODEL="${AWA_MODEL:-awa-explain}"
 typeset -gx AWA_OLLAMA_URL="${AWA_OLLAMA_URL:-http://127.0.0.1:11434}"
+
+# Clear saved explanations when the model changes, so stale answers from a
+# different model don't keep showing up as "saved". (A model column on the
+# explanations table would avoid clearing at all, but that's more work.)
+_awa_explain_check_model() {
+  (( $+functions[_awa_sql] )) || return
+  local last=$(_awa_sql "SELECT value FROM settings WHERE key = 'last_model';")
+  [[ -n $last && $last != $AWA_MODEL ]] && _awa_sql "DELETE FROM explanations;"
+  _awa_sql "INSERT OR REPLACE INTO settings (key, value) VALUES ('last_model', $(_awa_sql_quote "$AWA_MODEL"));"
+}
+_awa_explain_check_model
 
 # --- simple commands (SRS 2.2.5: deterministic hashmap) ------------------------
 # Pairs: an exact command, then its explanation. Add more freely.
@@ -89,7 +101,7 @@ _awa_explain_text() {
     _awa_sql "INSERT OR REPLACE INTO explanations (command, explanation, destructive)
               VALUES ($(_awa_sql_quote "$cmd"), $(_awa_sql_quote "$answer"), $danger);"
   fi
-  print -r -- "model"$'\t'"$answer"
+  print -r -- "model $AWA_MODEL"$'\t'"$answer"
 }
 
 # --- layer 2: the key (Ctrl-X e) -------------------------------------------------------
@@ -129,4 +141,15 @@ awa-explain() {
   local from=${result%%$'\t'*} answer=${result#*$'\t'}
   _awa_is_destructive "$*" && print -P "%F{red}!! DESTRUCTIVE !!%f"
   printf '%s   [%s %.1fs]\n' "$answer" "$from" $(( EPOCHREALTIME - t0 ))
+}
+
+# awa-explanations [n]   show your last n saved explanations (default 10)
+awa-explanations() {
+  local n=${1:-10}
+  [[ $n == <-> ]] || { print -u2 "usage: awa-explanations [count]"; return 1; }
+  (( $+functions[_awa_sql] )) || { print -u2 "awa-explanations: history isn't loaded"; return 1; }
+  _awa_sql -column -header "
+    SELECT datetime(created_at, 'unixepoch', 'localtime') AS saved_at,
+           destructive AS danger, command, explanation
+    FROM explanations ORDER BY created_at DESC LIMIT $n;"
 }
