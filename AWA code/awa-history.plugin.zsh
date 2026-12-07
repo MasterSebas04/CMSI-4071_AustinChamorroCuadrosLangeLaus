@@ -54,6 +54,8 @@ _awa_preexec() {
   local cmd=${1%%$'\n'}
   _AWA_ROW="" _AWA_START=$EPOCHREALTIME
   [[ -z ${cmd//[[:space:]]/} || $cmd == ' '* ]] && return   # skip blank / space-prefixed (private) lines
+  [[ $cmd == *'#'* ]] && cmd=${(j: :)${(Z:C:)cmd}}       # drop a "# comment": "ls  # note" -> "ls"
+  [[ -n $cmd ]] || return                                 # the whole line was a comment
   _AWA_CMD=$cmd
   _AWA_ROW=$(_awa_sql "INSERT INTO commands (command, cwd, session)
     VALUES ($(_awa_sql_quote "$cmd"), $(_awa_sql_quote "$PWD"), $(_awa_sql_quote "$AWA_SESSION"));

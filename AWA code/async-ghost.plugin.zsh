@@ -465,6 +465,7 @@ _ghost_reset() {
   # No `zle -M ""` here: zsh erases the description itself when the line ends,
   # and a message set this late makes it skip drawing the next prompt.
   POSTDISPLAY=""; GHOST_SUGGESTION=""; GHOST_DESC=""; GHOST_BUFFER=""
+  zle -R                     # redraw once more, so the gray text doesn't stay on the old line
 }
 add-zle-hook-widget line-finish _ghost_reset
 

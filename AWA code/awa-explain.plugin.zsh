@@ -167,8 +167,8 @@ _awa_confirm_enter() {
   local result=$(_awa_explain_text "$BUFFER")
   local answer=${result#*$'\t'}            # drop the "source<TAB>" part
 
-  zle -R "!! DESTRUCTIVE !! # $answer"$'\n'"Run it? [y/N]"
-  local key
+  zle -M "!! DESTRUCTIVE !! # $answer"$'\n'"Run it? [y/N]"   # -M shows real line breaks
+  zle -R                                                     # draw it now, before waiting for a key  local key
   read -k 1 key                            # wait for one key
 
   if [[ $key == [yY] ]]; then
