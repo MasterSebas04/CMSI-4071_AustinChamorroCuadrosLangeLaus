@@ -99,6 +99,12 @@ _ghost_man_page() {
   words=(${words[i,-1]})
   (( $#words >= 2 )) || return 1
   local cmd=${words[1]}
+  # The command name becomes a cache file name and an argument to `man`, so
+  # only plain names are allowed. A path uses its file name (/usr/bin/ls ->
+  # ls, the same man page); anything else (../x, $var, a leading -) gets no
+  # lookup rather than writing outside the cache folder or passing an option.
+  cmd=${${(Q)cmd}:t}                            # "ls" or 'ls' -> ls, then the file name
+  _ghost_plain_name $cmd || return 1
 
   # Subcommands have their own man page named "cmd-sub" (git-commit,
   # docker-container-ls). Walk the words before the flag and extend the page
@@ -107,7 +113,7 @@ _ghost_man_page() {
   local page=$cmd
   for w in ${words[2,-2]}; do
     # Only plain names; stop at flags, paths, quotes, $vars, etc.
-    [[ $w == [[:alnum:]]* && $w != *[^[:alnum:]._-]* ]] || break
+    _ghost_plain_name $w || break
     if [[ -s $dir/$page-$w.flags ]] || man -w "$page-$w" &>/dev/null; then
       page=$page-$w
     else
@@ -118,10 +124,18 @@ _ghost_man_page() {
   REPLY=$page
 }
 
+# Is $1 safe to use as a man page / cache file name? Letters and digits, then
+# also . _ + - (g++, python3.12, git-commit); no /, no leading . or -.
+_ghost_plain_name() {
+  [[ $1 == [[:alnum:]]* && $1 != *[^[:alnum:]._+-]* ]]
+}
+
 # Path of the parsed-flags cache for man page $1, built on first use. Flags
 # are cached per page, since the backend runs in a subshell and can't keep
-# them in memory between keystrokes.
+# them in memory between keystrokes. Refuses unsafe names itself too, so no
+# caller can write outside the cache folder by mistake.
 _ghost_flags_file() {
+  _ghost_plain_name $1 || { REPLY=""; return 1; }
   REPLY=${XDG_CACHE_HOME:-$HOME/.cache}/async-ghost/$1.flags
   [[ -s $REPLY ]] || { mkdir -p ${REPLY:h}; _ghost_man_flags $1 > $REPLY; }
 }
@@ -133,19 +147,33 @@ _ghost_from_man() {
   local last=${words[-1]}
   [[ $buf == *' ' || $last != -* ]] && return 1
   _ghost_man_page "${words[@]}" || return 1
-  _ghost_flags_file $REPLY
+  _ghost_flags_file $REPLY || return 1
 
   local flag desc f
   while IFS=$'\t' read -r flag desc; do
-    for f in ${(s:, :)flag}; do          # "-a, --all" -> "-a" "--all"
-      f=${f%%[= \[]*}                    # "--block-size=SIZE" -> "--block-size"
+    _ghost_flag_forms "$flag"
+    for f in $reply; do
       if [[ $f == "$last"* && $f != "$last" ]]; then
-        print -r -- "${buf%$last}$f"$'\t'"${desc%%.  *}"   # first sentence only
+        # The description names every form of the option, so learners see the
+        # short and long spellings together: "-a, --all: do not ignore ...".
+        print -r -- "${buf%$last}$f"$'\t'"${(j:, :)reply}: ${(j: :)${=${desc%%.  *}}}"
         return 0
       fi
     done
   done < $REPLY
   return 1
+}
+
+# The spellings of one option, from a man page's flag column, into $reply:
+# "-a, --all" -> (-a --all); "-w, --width=COLS" -> (-w --width);
+# "-U<n>, --unified=<n>" -> (-U --unified).
+_ghost_flag_forms() {
+  local f
+  reply=()
+  for f in ${(s:, :)1}; do
+    f=${f%%[=<\[ ]*}                     # drop the value part
+    [[ $f == -?* ]] && reply+=($f)
+  done
 }
 
 # Explain the flags that suggestion $2 adds to what's typed ($1), from the man
@@ -178,14 +206,17 @@ _ghost_explain_flags() {
     before+=("${sw[i]}")
   done
   _ghost_man_page "${before[@]}" - || return 1
-  _ghost_flags_file $REPLY
+  _ghost_flags_file $REPLY || return 1
 
   local -A known                        # flag -> first sentence of its description
+  local -A forms                        # flag -> all its spellings, "-a, --all"
   local flag desc f
   while IFS=$'\t' read -r flag desc; do
-    for f in ${(s:, :)flag}; do
-      f=${f%%[= \[]*}
-      [[ -n $f && -z ${known[$f]} ]] && known[$f]=${(j: :)${=${desc%%.  *}}}   # 1st sentence, single spaces
+    _ghost_flag_forms "$flag"
+    for f in $reply; do
+      [[ -n ${known[$f]} ]] && continue                 # first entry wins
+      known[$f]=${(j: :)${=${desc%%.  *}}}              # 1st sentence, single spaces
+      forms[$f]=${(j:, :)reply}
     done
   done < $REPLY
 
@@ -198,12 +229,49 @@ _ghost_explain_flags() {
     fi
     for c in $look; do
       desc=${known[$c]}
-      [[ -n $desc ]] && out+=("$c: $desc")
+      [[ -n $desc ]] && out+=("${forms[$c]}: $desc")      # "-a, --all: ..."
     done
   done
   out=(${(u)out})                       # each flag once
   (( $#out )) || return 1
   print -r -- ${(pj:$GHOST_DESC_SEP:)out}
+}
+
+# --- shell symbols ---------------------------------------------------------
+# One-line tips for the symbols man pages don't explain: pipes, &&, redirects,
+# wildcards. Shown right after one is typed, until the next word starts.
+# Turn off with GHOST_SYMBOL_TIPS=0 (e.g. for experienced users).
+typeset -g GHOST_SYMBOL_TIPS=${GHOST_SYMBOL_TIPS:-1}
+typeset -gA _GHOST_SYMBOLS=(
+  '|'     '| (pipe): sends the output of the command on its left into the command on its right, instead of to the screen'
+  '|&'    '|& : like |, but sends error messages through the pipe too'
+  '||'    '|| (or): runs the next command only if the one before it fails'
+  '&&'    '&& (and): runs the next command only if the one before it succeeds'
+  ';'     '; : runs the next command after this one, whether it succeeded or not'
+  '&'     '& (background): starts the command in the background, so you get the prompt back right away'
+  '>'     '> : writes the output into a file, replacing what was in it (>> adds to the end instead)'
+  '>>'    '>> : adds the output to the end of a file, keeping what was already there'
+  '<'     '< : uses a file as the command'"'"'s input, as if you typed its contents'
+  '2>'    '2> : writes error messages into a file instead of the screen'
+  '2>&1'  '2>&1 : sends error messages to the same place as the normal output'
+  '&>'    '&> : writes both the output and error messages into a file'
+  '*'     '* (wildcard): matches any characters in file names, e.g. *.txt means every file ending in .txt'
+)
+
+# Prints the tip for the symbol just typed at the end of $1, or returns 1.
+_ghost_symbol_tip() {
+  (( GHOST_SYMBOL_TIPS )) || return 1
+  local -a words=(${(z)1})
+  local last=${words[-1]} key=""
+  if [[ $last == '2>&' || ( $last == 1 && ${words[-2]} == '2>&' ) ]]; then
+    key='2>&1'                                   # zsh splits 2>&1 into "2>&" "1"
+  elif (( ${+_GHOST_SYMBOLS[$last]} )); then
+    key=$last
+  elif [[ $1 != *[[:space:]] && $last == *'*'* && $last != *[\'\"\\]* ]]; then
+    key='*'                                      # an unquoted * in the word being typed
+  fi
+  [[ -n $key ]] || return 1
+  print -r -- ${_GHOST_SYMBOLS[$key]}
 }
 
 # ---------------------------------------------------------------------------
@@ -219,12 +287,35 @@ _ghost_backend() {
 
   _ghost_from_man "$buf" && return # flag suggestions parsed from the man page
 
+  # A tip for a symbol just typed (|, &&, >, *, ...), shown above whatever
+  # else is described, or on its own.
+  local tip
+  tip=$(_ghost_symbol_tip "$buf")
+
   # Past commands from the SQLite history (awa-history.plugin.zsh, if loaded),
   # described by what their flags do.
-  local hit
+  local hit flags
   if (( $+functions[_awa_history_suggest] )) && hit=$(_awa_history_suggest "$buf"); then
     hit=${hit%%$'\t'*}
-    print -r -- "$hit"$'\t'"$(_ghost_explain_flags "$buf" "$hit")"
+    flags=$(_ghost_explain_flags "$buf" "$hit")
+    print -r -- "$hit"$'\t'"${tip}${tip:+${flags:+$GHOST_DESC_SEP}}${flags}"
+    return
+  fi
+
+  # Only a symbol tip: describe it, with no gray text (like a complete flag).
+  if [[ -n $tip ]]; then
+    print -r -- "$buf"$'\t'"$tip"
+    return
+  fi
+
+  # Nothing to suggest, but the last word is a complete flag (`mkdir -p`,
+  # `tar -czf`): still say what it does. The "suggestion" is the line itself,
+  # which _ghost_show draws as a description with no gray text.
+  local -a words=(${(z)buf})
+  local last=${words[-1]} desc
+  if [[ $buf != *[[:space:]] && $last == -?* ]] &&
+     desc=$(_ghost_explain_flags "${buf%"$last"}" "$buf"); then
+    print -r -- "$buf"$'\t'"$desc"
     return
   fi
 
@@ -234,11 +325,23 @@ _ghost_backend() {
 # --- draw / clear ----------------------------------------------------------
 _ghost_show() {
   local suggestion=$1 desc=$2
-  if [[ -z $suggestion || $suggestion != "$BUFFER"* || $suggestion == "$BUFFER" ]]; then
-    [[ -n $GHOST_SUGGESTION ]] && zle -M ""   # clear the description line
+  # Description only: the line is already complete (e.g. `mkdir -p`, a whole
+  # flag with nothing longer to complete to), but there's something to say
+  # about it. No gray text, and nothing for Right arrow to accept.
+  if [[ -n $desc && $suggestion == "$BUFFER" ]]; then
     POSTDISPLAY=""
     region_highlight=("${(@)region_highlight:#*memo=ghost*}")
-    GHOST_SUGGESTION=""
+    GHOST_SUGGESTION="" GHOST_DESC=$desc
+    local -a lines=("# "${^${(@ps:$GHOST_DESC_SEP:)GHOST_DESC}})
+    zle -M "${(pj:\n:)lines}"
+    return
+  fi
+  if [[ -z $suggestion || $suggestion != "$BUFFER"* || $suggestion == "$BUFFER" ]]; then
+    # clear the description line, whether it came with a suggestion or alone
+    [[ -n $GHOST_SUGGESTION || -n $GHOST_DESC ]] && zle -M ""
+    POSTDISPLAY=""
+    region_highlight=("${(@)region_highlight:#*memo=ghost*}")
+    GHOST_SUGGESTION="" GHOST_DESC=""
     return
   fi
   GHOST_SUGGESTION=$suggestion                 # only the command gets accepted
@@ -357,7 +460,7 @@ bindkey '^[[C' _ghost_accept
 # Clear ghost state when a line is accepted.
 _ghost_reset() {
   _ghost_cancel
-  [[ -n $GHOST_SUGGESTION ]] && zle -M ""      # don't leave the description behind
+  [[ -n $GHOST_SUGGESTION || -n $GHOST_DESC ]] && zle -M ""   # don't leave the description behind
   POSTDISPLAY=""; GHOST_SUGGESTION=""; GHOST_DESC=""; GHOST_BUFFER=""
 }
 add-zle-hook-widget line-finish _ghost_reset
