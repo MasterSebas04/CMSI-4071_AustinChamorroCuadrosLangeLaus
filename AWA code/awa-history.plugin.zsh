@@ -17,6 +17,10 @@ typeset -g AWA_DB="$AWA_DIR/awa.db"
 typeset -g AWA_SCHEMA="${${(%):-%x}:A:h}/db/schema.sql"
 
 zmodload zsh/datetime 2>/dev/null   # $EPOCHREALTIME for command timing
+
+# Names this terminal, so two open terminals' commands don't get mixed up.
+# The shell's process id plus its start time (process ids get reused).
+typeset -g AWA_SESSION="$$-$EPOCHSECONDS"
 zmodload zsh/parameter 2>/dev/null  # $commands, $aliases, $reswords, $history
 
 # Quote a string as an SQL literal: it's -> 'it''s'
@@ -32,18 +36,28 @@ _awa_db_init() {
     return 1
   fi
   [[ -r $AWA_SCHEMA ]] || { print -u2 "awa-history: missing $AWA_SCHEMA"; return 1; }
-  _awa_sql < "$AWA_SCHEMA" >/dev/null
+  _awa_sql < "$AWA_SCHEMA" >/dev/null || return 1
+
+  # Databases made before the session column: CREATE TABLE IF NOT EXISTS
+  # skips a table that already exists, so add the column here, once.
+  if [[ -z $(_awa_sql "SELECT 1 FROM pragma_table_info('commands') WHERE name = 'session';") ]]; then
+    _awa_sql "ALTER TABLE commands ADD COLUMN session TEXT;"
+  fi
 }
 
 # --- record each command ------------------------------------------------------
-typeset -g _AWA_ROW="" _AWA_START=""
+typeset -g _AWA_ROW="" _AWA_START="" _AWA_CMD=""
+typeset -ga _AWA_NEXT=()     # what you usually run after your last command, most used first
 
 # preexec runs right after Enter, before the command starts (SRS 2.1.2.2).
 _awa_preexec() {
   local cmd=${1%%$'\n'}
   _AWA_ROW="" _AWA_START=$EPOCHREALTIME
   [[ -z ${cmd//[[:space:]]/} || $cmd == ' '* ]] && return   # skip blank / space-prefixed (private) lines
-  _AWA_ROW=$(_awa_sql "INSERT INTO commands (command, cwd) VALUES ($(_awa_sql_quote "$cmd"), $(_awa_sql_quote "$PWD")); SELECT last_insert_rowid();")
+  _AWA_CMD=$cmd
+  _AWA_ROW=$(_awa_sql "INSERT INTO commands (command, cwd, session)
+    VALUES ($(_awa_sql_quote "$cmd"), $(_awa_sql_quote "$PWD"), $(_awa_sql_quote "$AWA_SESSION"));
+    SELECT last_insert_rowid();")
 }
 
 # precmd runs when the prompt comes back, so we can store exit code and duration.
@@ -52,7 +66,32 @@ _awa_precmd() {
   [[ -n $_AWA_ROW ]] || return
   local -i ms=$(( (EPOCHREALTIME - _AWA_START) * 1000 ))
   _awa_sql "UPDATE commands SET exit_code = $code, duration_ms = $ms WHERE id = $_AWA_ROW;" &!
+  _awa_load_next "$_AWA_CMD"
   _AWA_ROW=""
+}
+
+# Fill _AWA_NEXT with the commands that came right after $1 in the same
+# terminal, most often first, then most recent. Only ones that succeeded at
+# least once. Runs once per command, so typing never waits on the database.
+_awa_load_next() {
+  local RS=$'\x1e' out
+  out=$(_awa_sql -newline $RS "
+    WITH seq AS (
+      SELECT command,
+             LEAD(command)   OVER w AS next_cmd,
+             LEAD(exit_code) OVER w AS next_code,
+             LEAD(id)        OVER w AS next_id
+      FROM commands
+      WINDOW w AS (PARTITION BY session ORDER BY id)
+    )
+    SELECT next_cmd FROM seq
+    WHERE command = $(_awa_sql_quote "$1") AND next_cmd IS NOT NULL
+    GROUP BY next_cmd
+    HAVING SUM(next_code = 0) > 0
+    ORDER BY COUNT(*) DESC, MAX(next_id) DESC
+    LIMIT 50;")
+  _AWA_NEXT=("${(@ps:$RS:)out}")
+  _AWA_NEXT=(${_AWA_NEXT:#})     # drop the empty piece after the last RS
 }
 
 # --- suggestions for async-ghost ---------------------------------------------
@@ -70,6 +109,16 @@ _awa_precmd() {
 _awa_history_suggest() {
   local buf=$1
   [[ -n $buf && -s $AWA_DB ]] || return 1
+  # First: what you usually run after your last command (_awa_load_next).
+  # The ghost-text backend is a copy of this shell, so it sees _AWA_NEXT
+  # without asking the database. "$buf"* in quotes = starts with, exactly.
+  local next
+  for next in "${_AWA_NEXT[@]}"; do
+    if [[ $next == "$buf"* && $next != "$buf" ]]; then
+      print -r -- "$next"
+      return 0
+    fi
+  done
   local like=${buf//\\/\\\\}; like=${like//\%/\\%}; like=${like//_/\\_}
   # Rows "here<US>runs<US>command<RS>"; unit/record separators, because
   # commands can contain newlines and |.

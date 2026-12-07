@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS commands (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     command     TEXT    NOT NULL,
     cwd         TEXT    NOT NULL,          -- directory it was run in
+    session     TEXT,                      -- which terminal ran it (NULL for imported history)
     exit_code   INTEGER,                   -- NULL until the command finishes
     duration_ms INTEGER,
     created_at  INTEGER NOT NULL DEFAULT (unixepoch())

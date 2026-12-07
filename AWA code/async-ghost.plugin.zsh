@@ -345,7 +345,14 @@ _ghost_accept() {
   _ghost_show ""
 }
 zle -N _ghost_accept
-bindkey '^[[C' _ghost_accept                   # Right arrow accepts
+# Right arrow accepts. Bound to both the plain sequence and whatever
+# terminfo says Right actually sends: many systems (e.g. Debian/Ubuntu's
+# /etc/zsh/zshrc) switch the terminal into "application cursor key" mode
+# while zle is active, which changes Right from ^[[C to ^[OC on most
+# terminals. Binding only one leaves the other doing plain cursor movement.
+zmodload zsh/terminfo 2>/dev/null
+bindkey '^[[C' _ghost_accept
+[[ -n ${terminfo[kcuf1]} ]] && bindkey "${terminfo[kcuf1]}" _ghost_accept
 
 # Clear ghost state when a line is accepted.
 _ghost_reset() {
