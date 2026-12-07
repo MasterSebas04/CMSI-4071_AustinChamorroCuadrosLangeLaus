@@ -237,6 +237,43 @@ _ghost_explain_flags() {
   print -r -- ${(pj:$GHOST_DESC_SEP:)out}
 }
 
+# --- shell symbols ---------------------------------------------------------
+# One-line tips for the symbols man pages don't explain: pipes, &&, redirects,
+# wildcards. Shown right after one is typed, until the next word starts.
+# Turn off with GHOST_SYMBOL_TIPS=0 (e.g. for experienced users).
+typeset -g GHOST_SYMBOL_TIPS=${GHOST_SYMBOL_TIPS:-1}
+typeset -gA _GHOST_SYMBOLS=(
+  '|'     '| (pipe): sends the output of the command on its left into the command on its right, instead of to the screen'
+  '|&'    '|& : like |, but sends error messages through the pipe too'
+  '||'    '|| (or): runs the next command only if the one before it fails'
+  '&&'    '&& (and): runs the next command only if the one before it succeeds'
+  ';'     '; : runs the next command after this one, whether it succeeded or not'
+  '&'     '& (background): starts the command in the background, so you get the prompt back right away'
+  '>'     '> : writes the output into a file, replacing what was in it (>> adds to the end instead)'
+  '>>'    '>> : adds the output to the end of a file, keeping what was already there'
+  '<'     '< : uses a file as the command'"'"'s input, as if you typed its contents'
+  '2>'    '2> : writes error messages into a file instead of the screen'
+  '2>&1'  '2>&1 : sends error messages to the same place as the normal output'
+  '&>'    '&> : writes both the output and error messages into a file'
+  '*'     '* (wildcard): matches any characters in file names, e.g. *.txt means every file ending in .txt'
+)
+
+# Prints the tip for the symbol just typed at the end of $1, or returns 1.
+_ghost_symbol_tip() {
+  (( GHOST_SYMBOL_TIPS )) || return 1
+  local -a words=(${(z)1})
+  local last=${words[-1]} key=""
+  if [[ $last == '2>&' || ( $last == 1 && ${words[-2]} == '2>&' ) ]]; then
+    key='2>&1'                                   # zsh splits 2>&1 into "2>&" "1"
+  elif (( ${+_GHOST_SYMBOLS[$last]} )); then
+    key=$last
+  elif [[ $1 != *[[:space:]] && $last == *'*'* && $last != *[\'\"\\]* ]]; then
+    key='*'                                      # an unquoted * in the word being typed
+  fi
+  [[ -n $key ]] || return 1
+  print -r -- ${_GHOST_SYMBOLS[$key]}
+}
+
 # ---------------------------------------------------------------------------
 # THE BACKEND — runs in a background subshell for every change to the line.
 # It receives the current buffer on stdin and prints one line,
@@ -250,12 +287,24 @@ _ghost_backend() {
 
   _ghost_from_man "$buf" && return # flag suggestions parsed from the man page
 
+  # A tip for a symbol just typed (|, &&, >, *, ...), shown above whatever
+  # else is described, or on its own.
+  local tip
+  tip=$(_ghost_symbol_tip "$buf")
+
   # Past commands from the SQLite history (awa-history.plugin.zsh, if loaded),
   # described by what their flags do.
-  local hit
+  local hit flags
   if (( $+functions[_awa_history_suggest] )) && hit=$(_awa_history_suggest "$buf"); then
     hit=${hit%%$'\t'*}
-    print -r -- "$hit"$'\t'"$(_ghost_explain_flags "$buf" "$hit")"
+    flags=$(_ghost_explain_flags "$buf" "$hit")
+    print -r -- "$hit"$'\t'"${tip}${tip:+${flags:+$GHOST_DESC_SEP}}${flags}"
+    return
+  fi
+
+  # Only a symbol tip: describe it, with no gray text (like a complete flag).
+  if [[ -n $tip ]]; then
+    print -r -- "$buf"$'\t'"$tip"
     return
   fi
 

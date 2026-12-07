@@ -61,6 +61,12 @@ check "complete flag shows its description (mkdir -p)" yes "$(yes_if test "${out
 keys "$RIGHT$ENTER"; sleep 0.5               # runs `mkdir -p` (no folder: a harmless error)
 check "Right arrow accepts nothing for it"     "mkdir -p" "$(last)"
 
+# A symbol tip shows under the prompt after typing |, and goes at the next word.
+screen >/dev/null
+keys "echo hi | "; out=$(wait_screen)
+check "typing | shows the pipe tip"            yes "$(yes_if test "${out}" != "${out#*"# | (pipe):"}")"
+keys "$CTRL_U"
+
 keys "ls"; sleep 1.2; screen >/dev/null   # suggestion is showing now
 keys $'\x7f'; out=$(wait_screen)
 check "Backspace clears the old suggestion"    no "$(yes_if test "${out}" != "${out#*-la}")"

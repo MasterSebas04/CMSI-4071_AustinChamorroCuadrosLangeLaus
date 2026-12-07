@@ -327,4 +327,39 @@ if man -w git-commit &>/dev/null; then
         "yes" "$(yes_if test "$(explain "git com" "git commit --amend")" != "${$(explain "git com" "git commit --amend")#--amend: Replace the tip}")"
 fi
 
+# --- tips for shell symbols (_ghost_symbol_tip) ------------------------------------
+section "symbol tips (_ghost_symbol_tip)"
+clear_history
+tip() { _ghost_symbol_tip "$1" | cut -d' ' -f1-2 }    # just "| (pipe):" etc.
+check "| right after typing it"                      "| (pipe):" "$(tip "ls |")"
+check "| with a space after it"                      "| (pipe):" "$(tip "ls | ")"
+check "&&"                                           "&& (and):" "$(tip "make && ")"
+check "||"                                           "|| (or):" "$(tip "make || ")"
+check ";"                                            "; :" "$(tip "cd /tmp; ")"
+check "& (background)"                               "& (background):" "$(tip "sleep 9 &")"
+check ">"                                            "> :" "$(tip "echo hi > ")"
+check ">>"                                           ">> :" "$(tip "echo hi >> ")"
+check "<"                                            "< :" "$(tip "sort < ")"
+check "2>"                                           "2> :" "$(tip "make 2> ")"
+check "2>&1 (zsh splits it in two)"                  "2>&1 :" "$(tip "make 2>&1")"
+check "&>"                                           "&> :" "$(tip "make &> ")"
+check "|&"                                           "|& :" "$(tip "make |& ")"
+check "* while typing a word"                        "* (wildcard):" "$(tip "ls *.tx")"
+check "gone once the next word starts"               "no" "$(yes_if _ghost_symbol_tip "ls | gr")"
+check "gone after the wildcard word is done"         "no" "$(yes_if _ghost_symbol_tip "ls *.txt ")"
+check "not inside quotes (\"a|b\")"                  "no" "$(yes_if _ghost_symbol_tip 'echo "a|b"')"
+check "not for a quoted * (\"*\")"                   "no" "$(yes_if _ghost_symbol_tip 'echo "*"')"
+check "a plain 1 isn't 2>&1"                         "no" "$(yes_if _ghost_symbol_tip "head -n 1")"
+check "can be turned off (GHOST_SYMBOL_TIPS=0)"      "no" "$(GHOST_SYMBOL_TIPS=0; yes_if _ghost_symbol_tip "ls |")"
+
+r=$(backend "ls | ")
+check "backend: tip alone, line unchanged"           "ls | " "$(cmd_of $r)"
+check "backend: tip is the description"              "| (pipe):" "$(desc_of $r | cut -d' ' -f1-2)"
+seed "ls | grep -i x" 0 $T/dirA
+r=$(backend "ls | ")
+check "backend: a history suggestion still comes"    "ls | grep -i x" "$(cmd_of $r)"
+check "backend: tip on top of its flag lines" \
+      "| (pipe):|-i, --ignore-case:" "$(desc_of $r | tr "$GHOST_DESC_SEP" '\n' | cut -d' ' -f1-2 | paste -sd'|')"
+clear_history
+
 summary
