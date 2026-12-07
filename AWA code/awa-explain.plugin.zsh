@@ -153,3 +153,35 @@ awa-explanations() {
            destructive AS danger, command, explanation
     FROM explanations ORDER BY created_at DESC LIMIT $n;"
 }
+
+# --- layer 4: ask before a dangerous command runs (SRS 2.2.3.2) -------------------
+# Enter on a destructive command shows what it does and waits for y.
+# Any other key keeps the command on the line, so you can fix it.
+_awa_confirm_enter() {
+  if ! _awa_is_destructive "$BUFFER"; then
+    zle _awa_orig_accept_line              # safe: run it as usual
+    return
+  fi
+
+  zle -R "AWA: explaining..."
+  local result=$(_awa_explain_text "$BUFFER")
+  local answer=${result#*$'\t'}            # drop the "source<TAB>" part
+
+  zle -R "!! DESTRUCTIVE !! # $answer"$'\n'"Run it? [y/N]"
+  local key
+  read -k 1 key                            # wait for one key
+
+  if [[ $key == [yY] ]]; then
+    zle _awa_orig_accept_line              # yes: run it
+  else
+    zle -M "AWA: not run"                  # no: leave it on the line
+  fi
+}
+
+# Take over Enter once per shell, and call whatever Enter did before us,
+# so other plugins that wrap Enter (like keycatch) keep working.
+if (( ! ${+_AWA_CONFIRM_WRAPPED} )); then
+  typeset -g _AWA_CONFIRM_WRAPPED=1
+  zle -A accept-line _awa_orig_accept_line
+  zle -N accept-line _awa_confirm_enter
+fi
