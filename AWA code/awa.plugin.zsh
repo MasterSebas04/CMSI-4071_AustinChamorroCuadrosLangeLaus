@@ -7,7 +7,7 @@
 
 () {
   local dir=$1 f
-  for f in awa-history awa-explain async-ghost keycatch; do   # history must come first
+  for f in awa-history awa-explain awa-diagnostics async-ghost keycatch; do   # history must come first
     source "$dir/$f.plugin.zsh"
   done
 } ${${(%):-%x}:A:h}    # the folder this file is in

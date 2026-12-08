@@ -174,6 +174,7 @@ List each file or directory in the current directory prefixed with its human rea
 cd ~/awa
 source "AWA code/awa-history.plugin.zsh"
 source "AWA code/awa-explain.plugin.zsh"
+source "AWA code/awa-diagnostics.plugin.zsh"
 source "AWA code/async-ghost.plugin.zsh"
 ```
 
@@ -185,6 +186,7 @@ cat >> ~/.zshrc <<'EOF'
 # >>> AWA >>>
 source "$HOME/awa/AWA code/awa-history.plugin.zsh"
 source "$HOME/awa/AWA code/awa-explain.plugin.zsh"
+source "$HOME/awa/AWA code/awa-diagnostics.plugin.zsh"
 source "$HOME/awa/AWA code/async-ghost.plugin.zsh"
 # <<< AWA <<<
 EOF
@@ -239,6 +241,7 @@ This is the standard way to run AWA: use your normal zsh terminal with the plugi
 | Show recent commands | `awa-history 20` |
 | Limit how many commands are kept | `awa-history-max 500` |
 | Delete saved commands and explanations | `awa-clear` |
+| See how much CPU, memory, GPU and storage AWA uses | `awa-diagnostics` |
 
 ### Explain a command
 
@@ -317,6 +320,26 @@ ran_at               code  command
 - Commands that start with a space are not saved to history. However, asking for a model explanation saves that command and its answer.
 - AWA keeps the newest 1000 commands unless you change the limit with `awa-history-max`.
 - `awa-clear` asks for confirmation, then deletes saved commands and explanations.
+
+### See AWA's impact on your computer
+
+`awa-diagnostics` asks the model a fixed set of commands and shows what AWA uses while idle and while answering. It usually takes under 10 seconds and saves no explanations. Example from a 16-thread Linux (WSL) computer without a GPU:
+
+```text
+                     Idle             Idle             Answering
+                     (model unloaded) (model loaded)
+CPU                  0.0%             0.0%             50.3% (8.0 of 16 threads)
+Memory               43 MB            1.8 GB           1.8 GB
+GPU                  none available to Ollama: the model runs on the CPU
+
+Speed: 0.7s per answer, 3.8s for the first one (loads the model)
+```
+
+- A storage breakdown follows, with a total for the model, Ollama, `awa-client` and your saved data. The downloaded project folder is not included.
+- CPU and memory count only AWA's processes (Ollama, its model process and `awa-client`), so other programs are not included. CPU is a share of the whole computer.
+- "Model unloaded" is the Ollama server on its own. Ollama unloads the model after 5 minutes without questions, unless you changed that.
+- GPU use is for the whole GPU, so other programs do count there.
+- The small cost of the zsh plugins themselves, such as looking up ghost text as you type, is not included.
 
 ### Optional keystroke logger
 
