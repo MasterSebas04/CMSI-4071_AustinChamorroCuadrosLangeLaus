@@ -319,7 +319,18 @@ _ghost_backend() {
     return
   fi
 
-  # no match -> print nothing -> no ghost text
+  # Last: ask the model to finish the line, from your last 5 commands.
+  # Wait for a 0.5 s pause first (SRS).
+  (( $+commands[awa-client] )) || return
+  sleep 0.5
+  local guess
+  guess=$(fc -ln -5 2>/dev/null | awa-client complete "$buf" 2>/dev/null)
+
+  local -a gw=(${(z)guess})
+  [[ $guess == "$buf"?* ]] || return                  # must add something
+  whence -- "${gw[1]}" >/dev/null || return           # first word must be a real command
+  (( $+functions[_awa_is_destructive] )) && _awa_is_destructive "$guess" && return   # never suggest rm -rf
+  print -r -- "$guess"$'\t'"guessed by the model"
 }
 
 # --- draw / clear ----------------------------------------------------------
