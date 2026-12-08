@@ -435,6 +435,8 @@ typeset -g GHOST_BUFFER=""          # the line the current suggestion/request is
 _ghost_on_change() {
   [[ $BUFFER == "$GHOST_BUFFER" ]] && return   # nothing changed (e.g. our own redraw)
   GHOST_BUFFER=$BUFFER
+  [[ -z $BUFFER ]] && GHOST_OFF_FOR_LINE=0      # line cleared: suggestions back on
+  (( GHOST_OFF_FOR_LINE )) && return            # dismissed with Left arrow
   # Keep the suggestion if it still extends the new line (you typed what it
   # predicted), so it doesn't flicker; otherwise it's cleared right away.
   if (( $#BUFFER >= GHOST_MINLEN )); then
@@ -470,12 +472,31 @@ zmodload zsh/terminfo 2>/dev/null
 bindkey '^[[C' _ghost_accept
 [[ -n ${terminfo[kcuf1]} ]] && bindkey "${terminfo[kcuf1]}" _ghost_accept
 
+# --- dismiss the suggestion ------------------------------------------------
+# Left arrow: if a suggestion is showing and the cursor is at the end, hide it
+# and stop suggesting until this command is run or the line is cleared.
+# Otherwise behave like a normal Left arrow.
+typeset -g GHOST_OFF_FOR_LINE=0
+_ghost_dismiss() {
+  if [[ -z $GHOST_SUGGESTION ]] || (( CURSOR < $#BUFFER )); then
+    zle backward-char
+    return
+  fi
+  _ghost_cancel
+  _ghost_show ""
+  GHOST_OFF_FOR_LINE=1
+}
+zle -N _ghost_dismiss
+# Bound twice for the same reason as Right arrow above.
+bindkey '^[[D' _ghost_dismiss
+[[ -n ${terminfo[kcub1]} ]] && bindkey "${terminfo[kcub1]}" _ghost_dismiss
+
 # Clear ghost state when a line is accepted.
 _ghost_reset() {
   _ghost_cancel
   # No `zle -M ""` here: zsh erases the description itself when the line ends,
   # and a message set this late makes it skip drawing the next prompt.
-  POSTDISPLAY=""; GHOST_SUGGESTION=""; GHOST_DESC=""; GHOST_BUFFER=""
+  POSTDISPLAY=""; GHOST_SUGGESTION=""; GHOST_DESC=""; GHOST_BUFFER=""; GHOST_OFF_FOR_LINE=0
   zle -R                     # redraw once more, so the gray text doesn't stay on the old line
 }
 add-zle-hook-widget line-finish _ghost_reset
