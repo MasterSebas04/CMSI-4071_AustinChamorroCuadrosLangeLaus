@@ -281,6 +281,7 @@ _ghost_symbol_tip() {
 # Printing nothing means no suggestion. Sources are tried in order; the first
 # one with an answer wins.
 # ---------------------------------------------------------------------------
+typeset -g AWA_COMPLETE_HISTORY=${AWA_COMPLETE_HISTORY:-5}   # look behind x commands
 _ghost_backend() {
   local buf
   IFS= read -r buf
@@ -324,8 +325,7 @@ _ghost_backend() {
   (( $+commands[awa-client] )) || return
   sleep 0.5
   local guess
-  guess=$(fc -ln -5 2>/dev/null | awa-client complete "$buf" 2>/dev/null)
-
+  guess=$(fc -ln -$AWA_COMPLETE_HISTORY 2>/dev/null | awa-client complete "$buf" 2>/dev/null)
   local -a gw=(${(z)guess})
   [[ $guess == "$buf"?* ]] || return                  # must add something
   whence -- "${gw[1]}" >/dev/null || return           # first word must be a real command
