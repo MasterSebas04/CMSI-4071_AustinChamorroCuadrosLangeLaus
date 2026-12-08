@@ -67,6 +67,12 @@ keys "echo hi | "; out=$(wait_screen)
 check "typing | shows the pipe tip"            yes "$(yes_if test "${out}" != "${out#*"# | (pipe):"}")"
 keys "$CTRL_U"
 
+# Flag hints show under the prompt after a command and a space.
+screen >/dev/null
+keys "grep "; out=$(wait_screen)
+check "typing a command shows flag hints"      yes "$(yes_if test "${out}" != "${out#*"# try -v, --invert-match:"}")"
+keys "$CTRL_U"
+
 keys "ls"; sleep 1.2; screen >/dev/null   # suggestion is showing now
 keys $'\x7f'; out=$(wait_screen)
 check "Backspace clears the old suggestion"    no "$(yes_if test "${out}" != "${out#*-la}")"
@@ -109,6 +115,44 @@ run "_ghost_backend() { sleep 1 }"
 keys "ls"; sleep 0.2; keys "x"; sleep 0.2; keys "$CTRL_U"
 run "[[ -t 2 ]] && print yes >| $T/err || print no >| $T/err"
 check "cancelling a request doesn't hide error messages" yes "$(<$T/err)"
+stop
+
+# --- model suggestions: context, and stopping when you type again ----------------
+section "model suggestions in a terminal"
+mkdir -p $T/bin
+# Stand-in awa-client: saves the history it was given, waits 2 s like a slow
+# model, then notes that it finished and answers.
+cat > $T/bin/awa-client <<STUB
+#!/bin/sh
+cat > $T/ctx
+sleep 2
+echo finished >> $T/model-finished
+echo "echo hello from the model"
+STUB
+chmod +x $T/bin/awa-client
+rm -f $T/model-finished $T/ctx
+start async-ghost
+run "path=($T/bin \$path); rehash; AWA_MODEL_COMPLETE=1 AWA_COMPLETE_PAUSE=0.3"
+run "echo first-command"
+screen >/dev/null
+keys "echo h"; sleep 3.5; out=$(screen)
+check "the model's guess is shown"             yes "$(yes_if test "${out}" != "${out#*from the model}")"
+check "your recent commands are sent with it"  yes "$(yes_if grep -q first-command $T/ctx)"
+keys "$CTRL_U"; rm -f $T/model-finished
+keys "echo h"; sleep 0.8; keys "x"; sleep 3; keys "$CTRL_U"
+# The first question (for "echo h") was stopped; only the one for "echo hx"
+# may have finished.
+check "typing again stops the model"           1 "$(wc -l < $T/model-finished 2>/dev/null | tr -d ' ' || echo 0)"
+stop
+
+# --- awa-shell: flag hints are always on ---------------------------------------------
+section "awa-shell"
+# Started with hints turned off in the environment: awa-shell turns them back on.
+zpty -b sh "env GHOST_FLAG_HINTS=0 '$AWA_CODE/awa-shell'"
+sleep 3; screen >/dev/null
+keys "grep "; out=$(wait_screen)
+check "flag hints are on in awa-shell"         yes "$(yes_if test "${out}" != "${out#*"# try -v, --invert-match:"}")"
+keys "$CTRL_U"
 stop
 
 # --- together with keycatch, in both load orders -----------------------------------

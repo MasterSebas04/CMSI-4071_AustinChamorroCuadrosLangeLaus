@@ -122,6 +122,7 @@ _ghost_man_page() {
   done
 
   REPLY=$page
+  reply=("${(@)words[1,-2]}")                   # the command's words before the looked-up one
 }
 
 # Is $1 safe to use as a man page / cache file name? Letters and digits, then
@@ -149,9 +150,31 @@ _ghost_from_man() {
   _ghost_man_page "${words[@]}" || return 1
   _ghost_flags_file $REPLY || return 1
 
-  local flag desc f
-  while IFS=$'\t' read -r flag desc; do
+  local flag desc f alt
+  local -a seg=("${reply[@]}") lines=("${(@f)$(<$REPLY)}")
+  # Options already on the line (ls -a --a must not offer --all, the same
+  # option as -a): a word the man page lists as an option counts whole
+  # (find -type, --all), anything else is a bundle (-la -> -l -a).
+  local -A documented have
+  for flag in ${lines%%$'\t'*}; do
+    _ghost_flag_forms "$flag"; for f in $reply; do documented[$f]=1; done
+  done
+  for f in ${seg[2,-1]}; do
+    [[ $f == -?* ]] || continue
+    f=${f%%=*}
+    if [[ -n ${documented[$f]} || $f == --* ]]; then have[$f]=1
+    else for alt in ${(s::)${f#-}}; do have[-$alt]=1; done
+    fi
+  done
+
+  local -i skip
+  local line
+  for line in "${lines[@]}"; do
+    flag=${line%%$'\t'*} desc=${line#*$'\t'}
     _ghost_flag_forms "$flag"
+    skip=0
+    for alt in $reply; do [[ -n ${have[$alt]} ]] && skip=1; done
+    (( skip )) && continue                         # this option is already there
     for f in $reply; do
       if [[ $f == "$last"* && $f != "$last" ]]; then
         # The description names every form of the option, so learners see the
@@ -160,7 +183,7 @@ _ghost_from_man() {
         return 0
       fi
     done
-  done < $REPLY
+  done
   return 1
 }
 
@@ -220,8 +243,22 @@ _ghost_explain_flags() {
     done
   done < $REPLY
 
+  # Flags already typed aren't explained again, even inside a bundle: for
+  # `tar -cz` -> `tar -czf ...` only -f is new. (Whole if the man page knows
+  # the word, otherwise a bundle of letters; every spelling counts.)
+  local -A typed
+  local w
+  for w in $bw; do
+    [[ $w == -?* ]] || continue
+    w=${w%%=*}
+    if [[ -n ${known[$w]} || $w == --* ]]; then typed[$w]=1
+    else for f in ${(s::)${w#-}}; do typed[-$f]=1; done
+    fi
+  done
+
   local -a out=() look
-  local c
+  local c alt
+  local -i skip
   for f in $flags; do
     if [[ -n ${known[$f]} ]]; then look=($f)
     elif [[ $f == -[^-]?* ]]; then look=(); for c in ${(s::)${f#-}}; do look+=(-$c); done
@@ -229,7 +266,10 @@ _ghost_explain_flags() {
     fi
     for c in $look; do
       desc=${known[$c]}
-      [[ -n $desc ]] && out+=("${forms[$c]}: $desc")      # "-a, --all: ..."
+      [[ -n $desc ]] || continue
+      skip=0
+      for alt in ${(s:, :)forms[$c]}; do [[ -n ${typed[$alt]} ]] && skip=1; done
+      (( skip )) || out+=("${forms[$c]}: $desc")          # "-a, --all: ..."
     done
   done
   out=(${(u)out})                       # each flag once
@@ -274,6 +314,212 @@ _ghost_symbol_tip() {
   print -r -- ${_GHOST_SYMBOLS[$key]}
 }
 
+# Does option $2 take a value, according to man page cache file $1? Its
+# column shows one: "-f, --file=ARCHIVE", "-m <msg>", "-type c".
+_ghost_flag_takes_value() {
+  local col rest
+  while IFS=$'\t' read -r col rest; do
+    _ghost_flag_forms "$col"
+    if (( ${reply[(Ie)$2]} )); then
+      [[ $col == *[=\<]* || $col == *[[:alnum:]]' '[^-]* ]]
+      return
+    fi
+  done < $1
+  return 1
+}
+
+# --- flag hints --------------------------------------------------------------
+# Teach flags you don't know yet: after `ls ` (or `ls -l `, until an argument
+# is typed) show a few useful flags you haven't used, one "# try" line each.
+# "Useful" = how often people use them with that command, counted from NL2Bash
+# (data/flag-hints.tsv, built by data/build_flag_hints.py). Flags you've used
+# 3+ times yourself are skipped, and only flags the man page documents are shown.
+typeset -g GHOST_FLAG_HINTS=${GHOST_FLAG_HINTS:-1}        # 0 = no hints
+typeset -g GHOST_FLAG_HINTS_COUNT=${GHOST_FLAG_HINTS_COUNT:-3}
+typeset -g _GHOST_HINTS_FILE="${${(%):-%x}:A:h}/data/flag-hints.tsv"
+typeset -g _GHOST_PAIRS_FILE="${${(%):-%x}:A:h}/data/flag-pairs.tsv"
+# Say so once if the hint data is missing (e.g. a copy without the data
+# folder), instead of hints silently never appearing.
+if (( GHOST_FLAG_HINTS )) && [[ ! -s $_GHOST_HINTS_FILE ]]; then
+  print -u2 -r -- "async-ghost: flag hints are off: ${_GHOST_HINTS_FILE} is missing (rebuild it with data/build_flag_hints.py)"
+fi
+
+# The rows of table $1 (flag-hints.tsv or flag-pairs.tsv) for this command,
+# into reply: those for the man page's name first (git-commit, from tldr),
+# else for the program (git). awk picks them out, so the large tables are
+# never read line by line in zsh.
+_ghost_table_rows() {
+  local file=$1 page=$2 cmd=$3
+  reply=()
+  [[ -r $file ]] || return 1
+  reply=("${(@f)$(awk -F'\t' -v k="$page" '$1 == k' $file)}")
+  [[ -z ${reply[1]} && $cmd != $page ]] &&
+    reply=("${(@f)$(awk -F'\t' -v k="$cmd" '$1 == k' $file)}")
+  [[ -n ${reply[1]} ]] || { reply=(); return 1 }
+}
+
+# Hints for line $1, in $reply: (flag "description line") pairs, best first.
+# Returns 1 when it isn't a moment for hints.
+_ghost_flag_hints() {
+  (( GHOST_FLAG_HINTS )) || return 1
+  local buf=$1 REPLY
+  local -a words=(${(z)buf})
+  # Right after the command or one of its flags ("ls ", "ls -l "), or on a
+  # lone "-", which asks for a flag even after arguments ("ls -l /tmp -").
+  local -i dash=0
+  if [[ ${words[-1]} == - && $buf != *[[:space:]] ]]; then
+    words[-1]=() dash=1                            # "ls -": hints for ls
+  elif [[ $buf != *[[:space:]] ]]; then
+    return 1
+  fi
+  _ghost_man_page "${words[@]}" - || return 1
+  local page=$REPLY w f
+  local -a seg=("${reply[@]}")
+  for w in ${seg[2,-1]}; do
+    (( dash )) && break                            # asked for a flag: arguments don't matter
+    [[ $w == -* ]] && continue
+    [[ $page == *-$w ]] && continue                # a subcommand (git commit)
+    [[ $page == find ]] && continue                # find: paths, then options and their values
+    return 1                                       # an argument was typed: done
+  done
+  _ghost_flags_file $page || return 1
+  local cache=$REPLY
+
+  # After an option that needs a value (tar -czf , head -n ), the value comes
+  # next, not another flag.
+  w=${seg[-1]}
+  if (( ! dash )) && [[ $w == -?* && $w != *=* ]]; then
+    if [[ $w == --* ]] || grep -q -- "^${w}[ ,=<	]" $cache 2>/dev/null; then f=$w
+    else f=-${w[-1]}
+    fi
+    _ghost_flag_takes_value $cache $f && return 1
+  fi
+  REPLY=$cache
+
+  # Every documented flag: its forms and description, from the man cache.
+  local -A desc forms
+  local flag d
+  while IFS=$'\t' read -r flag d; do
+    _ghost_flag_forms "$flag"
+    for f in $reply; do
+      [[ -n ${desc[$f]} ]] && continue
+      desc[$f]=${(j: :)${=${d%%.  *}}}
+      forms[$f]=${(j:, :)reply}
+    done
+  done < $REPLY
+
+  # Flags already on the line: whole if the man page knows the word (find's
+  # -type, --all), otherwise a bundle to split (-la -> -l -a).
+  local -A have
+  for w in ${seg[2,-1]}; do
+    [[ $w == -?* ]] || continue
+    w=${w%%=*}
+    if [[ -n ${desc[$w]} || $w == --* ]]; then have[$w]=1
+    else for f in ${(s::)${w#-}}; do have[-$f]=1; done
+    fi
+  done
+
+  # Flags you already use a lot with this command: no need to teach them.
+  local -A known
+  local cmd=${seg[1]}
+  if (( $+functions[_awa_sql] )) && [[ -s $AWA_DB ]] && _ghost_plain_name $cmd; then
+    local -A seen
+    local c
+    for c in "${(@f)$(_awa_sql "SELECT command FROM commands WHERE command LIKE '$cmd %' LIMIT 300;")}"; do
+      for w in ${(z)c}; do
+        if [[ $w == --* ]]; then (( seen[${w%%=*}]++ ))
+        elif [[ $w == -[[:alpha:]]* ]]; then for f in ${(s::)${w#-}}; do (( seen[-$f]++ )); done
+        fi
+      done
+    done
+    for f in ${(k)seen}; do (( seen[$f] >= 3 )) && known[$f]=1; done
+  fi
+
+  # Candidates. First, flags that go with the ones already typed (tar -c ->
+  # -f, -v, -z), scored by how many commands used both: added up over every
+  # typed flag (and each of its spellings), so flags that go with several
+  # typed ones rise. Counts rather than percentages, so a rare spelling
+  # (--create, seen a dozen times) can't outrank the common partners of -c.
+  # Only partners seen in at least 5% of a flag's uses.
+  local -a order=()
+  if (( $#have )) && _ghost_table_rows $_GHOST_PAIRS_FILE $page $cmd; then
+    local -a prows=("${reply[@]}")
+    local -A typed score
+    for w in ${(k)have}; do                        # each typed flag, in all its spellings
+      typed[$w]=1
+      for alt in ${(s:, :)forms[$w]}; do typed[$alt]=1; done
+    done
+    local row pc pa pb both total src
+    for row in $prows; do
+      IFS=$'\t' read -r pc pa pb both total src <<<"$row"
+      [[ -n ${typed[$pa]} ]] || continue
+      (( total > 0 && both * 1000 / total >= 50 )) || continue
+      (( score[$pb] += both ))
+    done
+    local -a ranked=()
+    for f in ${(k)score}; do ranked+=("${(l:6::0:)score[$f]}:$f"); done
+    order=(${${(On)ranked}#*:})                    # highest score first
+  fi
+  # Then the popular ones for this command, in order.
+  if _ghost_table_rows $_GHOST_HINTS_FILE $page $cmd; then
+    local hrow
+    for hrow in $reply; do
+      hrow=${hrow#*$'\t'}; order+=(${hrow%%$'\t'*})     # the flag column
+    done
+  fi
+  # A lone "-" with no usage data: fall back to the man page's order.
+  if (( ! $#order )) && [[ ${${(z)buf}[-1]} == - ]]; then
+    while IFS=$'\t' read -r flag d; do
+      _ghost_flag_forms "$flag"; order+=(${reply[1]})
+    done < $REPLY
+  fi
+
+  reply=()
+  local -A done_forms
+  local alt
+  local -i skip
+  for f in $order; do
+    [[ -n ${desc[$f]} ]] || continue               # undocumented: skip (also filters noise)
+    [[ -n ${done_forms[${forms[$f]}]} ]] && continue
+    skip=0
+    for alt in ${(s:, :)forms[$f]}; do             # -a and --all are the same flag
+      [[ -n ${have[$alt]} || -n ${known[$alt]} ]] && skip=1
+    done
+    (( skip )) && continue
+    done_forms[${forms[$f]}]=1
+    reply+=($f "try ${forms[$f]}: ${desc[$f]}")
+    (( $#reply >= 2 * GHOST_FLAG_HINTS_COUNT )) && break
+  done
+  (( $#reply ))
+}
+
+# While typing a bundle of short flags (tar -cz, ls -la), suggest the flag
+# that most often goes with the ones typed (f), as one more letter: never a
+# flag that's already there, and nothing after a flag that takes a value
+# (tar -czf: a file name comes next). In REPLY: "line<TAB>description".
+_ghost_bundle_next() {
+  local buf=$1                                   # (not local REPLY: the answer goes there)
+  local -a words=(${(z)buf})
+  local last=${words[-1]}
+  [[ $buf != *[[:space:]] && $last == -[[:alpha:]]* && ${last#-} != *[^[:alpha:]]* ]] || return 1
+  # Two letters or more: you're combining flags. With just one (mkdir -p),
+  # explaining that flag is more useful, so leave it to the description.
+  (( $#last >= 3 )) || return 1
+  _ghost_man_page "${words[@]}" || return 1
+  _ghost_flags_file $REPLY || return 1
+  _ghost_flag_takes_value $REPLY -${last[-1]} && return 1
+  _ghost_flag_hints "$buf " || return 1          # ranked: flags used together first
+  local flag d
+  for flag d in "${reply[@]}"; do
+    [[ $flag == -[[:alpha:]] ]] || continue       # a one-letter flag joins the bundle
+    # Never suggest a dangerous command (rm -r -> rm -rf): try the next flag.
+    (( $+functions[_awa_is_destructive] )) && _awa_is_destructive "$buf${flag#-}" && continue
+    REPLY="$buf${flag#-}"$'\t'"${d#try }"
+    return 0
+  done
+  return 1
+}
+
 # ---------------------------------------------------------------------------
 # THE BACKEND — runs in a background subshell for every change to the line.
 # It receives the current buffer on stdin and prints one line,
@@ -281,10 +527,68 @@ _ghost_symbol_tip() {
 # Printing nothing means no suggestion. Sources are tried in order; the first
 # one with an answer wins.
 # ---------------------------------------------------------------------------
+# Model suggestions: the last source, used when nothing else has an answer.
+typeset -g AWA_MODEL_COMPLETE=${AWA_MODEL_COMPLETE:-1}       # 0 = never ask the model
 typeset -g AWA_COMPLETE_HISTORY=${AWA_COMPLETE_HISTORY:-5}   # look behind x commands
+typeset -g AWA_COMPLETE_MINLEN=${AWA_COMPLETE_MINLEN:-2}     # don't ask about less than this
+typeset -g AWA_COMPLETE_PAUSE=${AWA_COMPLETE_PAUSE:-0.5}     # wait this long after typing stops
+
+# Ask awa-client to finish line $1, using your last commands as context; the
+# answer goes in REPLY. If you type again meanwhile, the backend is signalled;
+# the trap then also stops awa-client, so an abandoned question doesn't keep
+# the model busy. (Sets REPLY rather than printing: called as $(...) it would
+# run in yet another process, which the signal never reaches.)
+_ghost_model_complete() {
+  local fd pid
+  REPLY=""
+  exec {fd}< <(fc -ln -$AWA_COMPLETE_HISTORY 2>/dev/null | awa-client complete "$1" 2>/dev/null)
+  pid=${sysparams[procsubstpid]:-}
+  [[ -n $pid ]] && trap "pkill -TERM -P $pid 2>/dev/null; kill -TERM $pid 2>/dev/null; exit" TERM HUP
+  IFS= read -r -u $fd REPLY
+  { exec {fd}<&- } 2>/dev/null
+}
+
+# Is the model's guess $2 for typed line $1 worth showing? It must add to what
+# was typed, start with a real command, not be dangerous, and not make things
+# up: a word it adds can't be a URL, user@host or IP address, and a path it
+# adds must exist (SDD O4: never suggest files that don't exist).
+_ghost_model_ok() {
+  local buf=$1 guess=$2 w p
+  [[ $guess == "$buf"?* && $guess != *$'\n'* && $#guess -le 300 ]] || return 1
+  local -a gw=(${(z)guess}) bw=(${(z)buf})
+  whence -- "${(Q)gw[1]}" >/dev/null || return 1
+  (( $+functions[_awa_is_destructive] )) && _awa_is_destructive "$guess" && return 1
+  # Words the model added (the last typed word may have been extended).
+  local -i from=$#bw
+  [[ $buf == *[[:space:]] ]] && (( from++ ))
+  for w in ${gw[from,-1]}; do
+    # Only plain words: no pipes, ;, &&, redirects, $(...) or `...` added by
+    # the model. Those can do far more than what was typed: a guessed
+    # `kill -9 $(ps ... | awk ...)` kills unrelated processes, and a guessed
+    # `> file` overwrites a file.
+    [[ $w == ('|'|'||'|'&&'|';'|'&'|'|&'|'>'|'>>'|'<'|'<<'|'<<<'|'2>'|'2>&'|'&>'|'>|') ]] && return 1
+    [[ $w == *'$('* || $w == *'`'* || $w == *'<('* || $w == *'>('* ]] && return 1
+    p=${(Q)w}
+    [[ $p == *://* || $p == [^-]*@*.* ]] && return 1                        # URL, user@host
+    [[ $p == <->.<->.<->.<->* ]] && return 1                                # IP address
+    if [[ $p == */* && $p != -* && $p != *[\*\?\[]* ]]; then                 # a path (not a glob)
+      [[ -e ${~p} ]] 2>/dev/null || return 1
+    fi
+  done
+  return 0
+}
 _ghost_backend() {
   local buf
   IFS= read -r buf
+
+  # "ls -": suggest the most useful flag (not the man page's first one),
+  # with the other hints listed under it.
+  local -a hints
+  if [[ $buf == *[[:space:]]- ]] && _ghost_flag_hints "$buf"; then
+    hints=("${reply[@]}")
+    print -r -- "${buf%-}${hints[1]}"$'\t'"${(pj:$GHOST_DESC_SEP:)${(@)hints[2,-1]:#-*}}"
+    return
+  fi
 
   _ghost_from_man "$buf" && return # flag suggestions parsed from the man page
 
@@ -309,6 +613,13 @@ _ghost_backend() {
     return
   fi
 
+  # Typing a bundle of short flags: suggest the next one that usually goes
+  # with them (tar -cz -> tar -czf), described on its own.
+  if _ghost_bundle_next "$buf"; then
+    print -r -- "$REPLY"
+    return
+  fi
+
   # Nothing to suggest, but the last word is a complete flag (`mkdir -p`,
   # `tar -czf`): still say what it does. The "suggestion" is the line itself,
   # which _ghost_show draws as a description with no gray text.
@@ -320,17 +631,24 @@ _ghost_backend() {
     return
   fi
 
-  # Last: ask the model to finish the line, from your last 5 commands.
-  # Wait for a 0.5 s pause first (SRS).
-  (( $+commands[awa-client] )) || return
-  sleep 0.5
-  local guess
-  guess=$(fc -ln -$AWA_COMPLETE_HISTORY 2>/dev/null | awa-client complete "$buf" 2>/dev/null)
-  local -a gw=(${(z)guess})
-  [[ $guess == "$buf"?* ]] || return                  # must add something
-  whence -- "${gw[1]}" >/dev/null || return           # first word must be a real command
-  (( $+functions[_awa_is_destructive] )) && _awa_is_destructive "$guess" && return   # never suggest rm -rf
-  print -r -- "$guess"$'\t'"guessed by the model"
+  # Right after a command (or its flags), with nothing else to suggest:
+  # teach a few flags you haven't used yet.
+  if _ghost_flag_hints "$buf"; then
+    hints=("${reply[@]}")
+    print -r -- "$buf"$'\t'"${(pj:$GHOST_DESC_SEP:)${(@)hints:#-*}}"
+    return
+  fi
+
+  # Last: ask the model to finish the line, from your last few commands.
+  # Only after a pause in typing (SRS): typing again kills this lookup during
+  # the sleep, so the model is never asked about half-typed words.
+  (( AWA_MODEL_COMPLETE && $+commands[awa-client] )) || return
+  (( ${#${buf//[[:space:]]/}} >= AWA_COMPLETE_MINLEN )) || return
+  sleep $AWA_COMPLETE_PAUSE
+  local guess REPLY
+  _ghost_model_complete "$buf"; guess=$REPLY
+  _ghost_model_ok "$buf" "$guess" || return
+  print -r -- "$guess"$'\t'"$(_ghost_explain_flags "$buf" "$guess")"
 }
 
 # --- draw / clear ----------------------------------------------------------
@@ -413,7 +731,10 @@ _ghost_fetch() {
 
   # Run the backend in the background; ZLE watches its output for the reply.
   local readfd
-  exec {readfd}< <(print -r -- "$BUFFER" | _ghost_backend)
+  # The line goes in with <<< rather than `print | _ghost_backend`: a pipe
+  # would run the backend in a child process, so cancelling (which signals
+  # GHOST_PID) wouldn't reach it, or the awa-client it may be waiting on.
+  exec {readfd}< <(_ghost_backend <<<"$BUFFER")
   GHOST_FD=$readfd
   # PID of the <(...) worker. Not $!: that's the user's last `cmd &` job, so
   # cancelling would kill it (or, with no job yet, run `kill ""`).

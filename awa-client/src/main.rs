@@ -50,15 +50,28 @@ fn complete(typed: &str) -> Result<(), Box<dyn std::error::Error>> {
     }
     let dir = env::current_dir().map(|d| d.display().to_string()).unwrap_or_default();
 
+    // Don't end the prompt halfway through a word: the model works in word
+    // pieces, and given "git com" it continues the piece "com" badly ("git
+    // comit"). So send only the whole words ("git"), let the model write the
+    // rest, and keep the answer only if it still starts with what was typed.
+    let head = whole_words(typed);
+
     // A pretend terminal session. The model continues the last line.
     let mut prompt = format!("# zsh session in {dir}\n");
     for line in history.lines().filter(|l| !l.trim().is_empty()) {
         prompt += &format!("$ {}\n", line.trim());
     }
-    prompt += &format!("$ {typed}");
+    prompt += if head.is_empty() { "$".to_string() } else { format!("$ {head}") }.as_str();
+
+    // Give up quickly: a suggestion that arrives late is worse than none
+    // (SRS 2.1.5.1: 2.5 s). AWA_COMPLETE_TIMEOUT_MS changes it.
+    let timeout_ms: u64 = env::var("AWA_COMPLETE_TIMEOUT_MS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(2500);
 
     let reply: serde_json::Value = ureq::post(&format!("{url}/api/generate"))
-        .timeout(Duration::from_secs(10))
+        .timeout(Duration::from_millis(timeout_ms))
         .send_json(serde_json::json!({
             "model": model,
             "prompt": prompt,
@@ -69,7 +82,44 @@ fn complete(typed: &str) -> Result<(), Box<dyn std::error::Error>> {
         }))?
         .into_json()?;
 
+    // Only the first line, without a trailing \r or spaces: it's one command.
     let rest = reply["response"].as_str().unwrap_or_default();
-    println!("{typed}{}", rest.trim_end());   // the whole line: what you typed + the model's ending
+    let rest = rest.lines().next().unwrap_or_default().trim_end();
+    let line = if head.is_empty() { rest.trim_start().to_string() } else { format!("{head}{rest}") };
+
+    // Print the whole line only if it extends exactly what was typed;
+    // otherwise print nothing (no suggestion).
+    if line.starts_with(typed) && line.len() > typed.len() {
+        println!("{line}");
+    }
     Ok(())
+}
+
+/// What was typed, minus the word still being typed and any trailing spaces:
+/// "git com" -> "git", "ssh " -> "ssh", "git" -> "".
+fn whole_words(typed: &str) -> &str {
+    let done = if typed.ends_with(char::is_whitespace) {
+        typed
+    } else {
+        match typed.rfind(char::is_whitespace) {
+            Some(i) => &typed[..i],
+            None => "",
+        }
+    };
+    done.trim_end()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::whole_words;
+
+    #[test]
+    fn cuts_back_to_whole_words() {
+        assert_eq!(whole_words("git com"), "git");
+        assert_eq!(whole_words("git commit -"), "git commit");
+        assert_eq!(whole_words("ssh "), "ssh");
+        assert_eq!(whole_words("ls  "), "ls");
+        assert_eq!(whole_words("git"), "");
+        assert_eq!(whole_words(""), "");
+    }
 }

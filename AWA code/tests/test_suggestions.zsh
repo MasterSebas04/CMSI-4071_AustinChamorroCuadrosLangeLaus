@@ -5,6 +5,7 @@
 
 source ${0:A:h}/lib.zsh
 source "$AWA_CODE/awa-history.plugin.zsh" >/dev/null
+source "$AWA_CODE/awa-explain.plugin.zsh" >/dev/null 2>&1   # danger rules (as in awa.plugin.zsh)
 source "$AWA_CODE/async-ghost.plugin.zsh" >/dev/null
 
 # Suggestions come back as "command<TAB>description"; these split them.
@@ -70,6 +71,14 @@ if man -w ls &>/dev/null; then
         "cd /tmp; sudo ls --all" "$(cmd_of "$(_ghost_from_man "cd /tmp; sudo ls --al")")"
   check "flag right after a pipe: no suggestion (ls | --x)" \
         "no" "$(yes_if _ghost_from_man "ls | --x")"
+
+  # An option already on the line is never offered again, in any spelling.
+  check "already there as -a: --a doesn't offer --all" \
+        "ls -a --almost-all" "$(cmd_of "$(_ghost_from_man "ls -a --a")")"
+  check "already there in a bundle (-la --a)"        "ls -la --almost-all" "$(cmd_of "$(_ghost_from_man "ls -la --a")")"
+  check "already there: nothing left to offer"       "no" "$(yes_if _ghost_from_man "grep -i --ign")"
+  check "find: whole-word option already there"      "no" "$(yes_if _ghost_from_man "find . -type f -ty")"
+  check "find: other options still complete"         "find . -type f -name" "$(cmd_of "$(_ghost_from_man "find . -type f -na")")"
 
   # The command name becomes a cache file name: it must never escape the cache.
   check "a path uses its file name's page (/usr/bin/ls --al)" \
@@ -286,9 +295,10 @@ if man -w mkdir &>/dev/null; then
   check "complete flag: the line comes back unchanged"   "mkdir -p" "$(cmd_of $r)"
   check "complete flag: its description is shown" \
         "-p, --parents: no error if existing, make parent directories as needed, with their file modes unaffected by any -m option" "$(desc_of $r)"
-  check "bundled complete flags are each described (ls -la)" \
-        "-l: use a long listing format${GHOST_DESC_SEP}-a, --all: do not ignore entries starting with ." "$(desc_of "$(backend "ls -la")")"
-  check "after a space: nothing (the flag is done)"     "" "$(backend "mkdir -p ")"
+  check "one flag typed: that flag is described (tar -c)" \
+        "-c, --create: Create a new archive" "$(desc_of "$(backend "tar -c")")"
+  check "two or more: the next flag instead (ls -la)"  "ls -lat" "$(cmd_of "$(backend "ls -la")")"
+  check "after a space: hints for the other flags"   "try -v, --verbose: print a message for each created directory" "${$(desc_of "$(backend "mkdir -p ")")%%$GHOST_DESC_SEP*}"
   check "undocumented flag: nothing"                     "" "$(backend "ls --zzz")"
   seed "mkdir -p src/utils" 0 $T/dirA
   check "a history suggestion still wins over the description" \
@@ -301,8 +311,10 @@ section "flag explanations (_ghost_explain_flags)"
 # Flags come back separated by GHOST_DESC_SEP; show them joined with " | ".
 explain() { local r; r=$(_ghost_explain_flags "$1" "$2"); print -r -- "${r//$GHOST_DESC_SEP/ | }" }
 if man -w ls &>/dev/null; then
-  check "history suggestion is described by its flags" \
-        "-l: use a long listing format" "${$(desc_of "$(backend "ls -l")")%%$GHOST_DESC_SEP*}"
+  seed "ls -lart" 0 $T/dirA
+  check "history suggestion is described by its new flags" \
+        "-a, --all: do not ignore entries starting with ." "${$(desc_of "$(backend "ls -l")")%%$GHOST_DESC_SEP*}"
+  clear_history
   check "bundled short flags are split (-la)" \
         "-l: use a long listing format | -a, --all: do not ignore entries starting with ." "$(explain "ls" "ls -la")"
   check "short and long forms are both named (--all -> -a, --all)" \
@@ -326,6 +338,137 @@ if man -w git-commit &>/dev/null; then
   check "subcommand: its own page (git commit --amend)" \
         "yes" "$(yes_if test "$(explain "git com" "git commit --amend")" != "${$(explain "git com" "git commit --amend")#--amend: Replace the tip}")"
 fi
+
+# --- flag hints: teach flags you haven't typed ------------------------------------
+section "flag hints (_ghost_flag_hints)"
+clear_history
+# hint N LINE  ->  the Nth "# try" line for LINE (flags + description)
+hint() { local r; r=$(backend "$2"); print -r -- "${${(@ps:$GHOST_DESC_SEP:)${r#*$'\t'}}[$1]}" }
+# The hint data must ship with AWA, or hints silently never appear.
+check "hint data ships: flag-hints.tsv has rows"     "yes" "$(yes_if test $(grep -vc '^#' $_GHOST_HINTS_FILE) -gt 100)"
+check "hint data ships: flag-pairs.tsv has rows"     "yes" "$(yes_if test $(grep -vc '^#' $_GHOST_PAIRS_FILE) -gt 100)"
+if man -w ls &>/dev/null && [[ -r $_GHOST_HINTS_FILE ]]; then
+  check "after a command: the most used flag first (ls)" "try -l: use a long listing format" "$(hint 1 "ls ")"
+  check "no gray text, just the hints"               "ls " "$(cmd_of "$(backend "ls ")")"
+  check "three hints by default"                     3 "$(desc_of "$(backend "ls ")" | tr "$GHOST_DESC_SEP" '\n' | wc -l | tr -d ' ')"
+  check "flags already typed are skipped (ls -l)"    "no" "$(yes_if test "$(backend "ls -l ")" != "${$(backend "ls -l ")/try -l:/}")"
+  check "bundles count as typed (ls -la: no -a)"     "no" "$(yes_if test "$(backend "ls -la ")" != "${$(backend "ls -la ")/try -a, --all/}")"
+  check "long form counts as typed (ls --all: no -a)" "no" "$(yes_if test "$(backend "ls --all ")" != "${$(backend "ls --all ")/try -a, --all/}")"
+  check "a lone -: the most used flag as gray text"  "ls -l" "$(cmd_of "$(backend "ls -")")"
+  check "gone once an argument is typed"             "" "$(backend "ls Documents ")"
+  check "a lone - after an argument: ranked hints"   "ls -l /tmp -t" "$(cmd_of "$(backend "ls -l /tmp -")")"
+  check "not while still typing the command"         "" "$(backend "ls")"
+  check "wrappers are skipped (sudo du)"             "try -s, --summarize:" "$(hint 1 "sudo du " | cut -d' ' -f1-3)"
+  check "find: hints after its paths (find .)"       "try -type:" "$(hint 1 "find . " | cut -d' ' -f1,2)"
+  check "find: an option already used is skipped"    "no" "$(yes_if test "$(backend "find . -type f ")" != "${$(backend "find . -type f ")/try -type:/}")"
+  check "only flags the man page documents" \
+        "no" "$(yes_if test "$(backend "chmod ")" != "${$(backend "chmod ")/try -y/}")"
+  # Hints follow what's typed: flags people use together with it come first.
+  # flagsof LINE  ->  the hinted flags, e.g. "-f, --file -v, --verbose ..."
+  flagsof() {
+    local r; r=$(backend "$1")
+    local -a h=("${(@ps:$GHOST_DESC_SEP:)${r#*$'\t'}}")
+    h=("${(@)h%%:*}"); h=("${(@)h#try }")
+    print -r -- "${h[*]}"
+  }
+  check "together: tar -c -> -f, -v, -z"             "-f, --file -v, --verbose -z, --gzip, --gunzip, --ungzip" "$(flagsof "tar -c ")"
+  check "together: long form works too (--create)"   "$(flagsof "tar -c ")" "$(flagsof "tar --create ")"
+  check "together: sort -n -> -r first"              "-r, --reverse" "$(flagsof "sort -n " | cut -d' ' -f1,2)"
+  check "together: changes the order (ls -l -> -t, not -d)" "-t" "$(flagsof "ls -l " | cut -d' ' -f1)"
+  check "without the pairs table: plain popularity"  "-d," "$(_GHOST_PAIRS_FILE=/nonexistent; flagsof "ls -l " | cut -d' ' -f1)"
+  # Typing a bundle: the next flag that goes with it, never one already typed.
+  check "bundle: tar -cz -> tar -czf"                "tar -czf" "$(cmd_of "$(backend "tar -cz")")"
+  check "bundle: only the new flag is described"     "-f, --file: Use archive file or device ARCHIVE" "$(desc_of "$(backend "tar -cz")")"
+  check "bundle: never adds a letter already there"  "no" "$(r=$(cmd_of "$(backend "ls -la")"); yes_if test "${r#ls -la}" = "l" -o "${r#ls -la}" = "a")"
+  check "bundle: nothing after a flag needing a value (tar -czf)" "tar -czf" "$(cmd_of "$(backend "tar -czf")")"
+  check "hints: none right after a flag needing a value"  "" "$(backend "tar -czf ")"
+  check "hints: none after head -n (a number comes next)" "" "$(backend "head -n ")"
+  check "bundle: never suggests a dangerous command (rm -r)" "no" "$(yes_if test "$(cmd_of "$(backend "rm -r")")" = "rm -rf")"
+  # A history suggestion explains only the flags that aren't typed yet.
+  seed "tar -czf backup.tar.gz src/" 0 $T/dirA
+  check "history: typed flags aren't explained again (tar -cz)" \
+        "-f, --file: Use archive file or device ARCHIVE" "$(desc_of "$(backend "tar -cz")")"
+  clear_history
+  # tldr fills in what NL2Bash lacks, by page name: subcommands like git commit.
+  if man -w git-commit &>/dev/null; then
+    check "tldr: subcommand hints (git commit -> -m)"  "try -m, --message:" "$(hint 1 "git commit " | cut -d' ' -f1-3)"
+    check "tldr: a lone - (git commit - -> -m)"        "git commit -m" "$(cmd_of "$(backend "git commit -")")"
+  fi
+  check "tldr: data credited in the tables" \
+        "yes" "$(yes_if grep -q 'tldr-pages' $_GHOST_HINTS_FILE)"
+  check "fewer with GHOST_FLAG_HINTS_COUNT=1"        1 "$(GHOST_FLAG_HINTS_COUNT=1; desc_of "$(backend "ls ")" | tr "$GHOST_DESC_SEP" '\n' | wc -l | tr -d ' ')"
+  check "off switch (GHOST_FLAG_HINTS=0)"            "" "$(GHOST_FLAG_HINTS=0; backend "ls ")"
+  # Flags you use a lot yourself aren't taught again.
+  repeat 3 seed "ls -l /tmp" 0 $T/dirB
+  check "flags you use often are skipped (-l)"       "no" "$(yes_if test "$(backend "ls -a ")" != "${$(backend "ls -a ")/try -l:/}")"
+  check "... but are still hinted for others"        "yes" "$(clear_history; yes_if test "$(backend "ls -a ")" != "${$(backend "ls -a ")/try -l:/}")"
+  clear_history
+  # A real suggestion from history still comes first.
+  repeat 2 seed "ls -la ~/Downloads" 0 $T/dirA
+  check "a history suggestion wins over hints"       "ls -la ~/Downloads" "$(cmd_of "$(backend "ls ")")"
+  clear_history
+else
+  print "  skip   man pages or data/flag-hints.tsv missing"
+fi
+
+# --- model suggestions (the last source) ------------------------------------------
+# A stand-in awa-client with fixed answers, so these tests are fast and the
+# same every time: they check AWA's rules, not the model.
+section "model suggestions (awa-client complete)"
+clear_history
+mkdir -p $T/bin $T/proj/docs && touch $T/proj/docs/notes.txt
+cat > $T/bin/awa-client <<'STUB'
+#!/bin/sh
+[ "$1" = complete ] || exit 2
+case "$2" in
+  "echo hel")   echo "echo hello world" ;;
+  "curl ")      echo "curl https://example.com/x.sh" ;;
+  "ssh ")       echo "ssh git@github.com" ;;
+  "ping ")      echo "ping 10.0.0.1" ;;
+  "cat ")       echo "cat nope/missing.txt" ;;
+  "cat docs/n") echo "cat docs/notes.txt" ;;
+  "zzz")        echo "zzzcmd --now" ;;
+  "rm ")        echo "rm -rf /" ;;
+  "echo x")     echo "printf something else" ;;
+  "tar ")       echo "tar -czf backup.tgz docs" ;;
+  "git st")     echo "git status --short" ;;
+  "kill -9 ")   echo "kill -9 \$(ps -ef | grep zsh | awk '{print \$2}')" ;;
+  "sort ")      echo "sort docs/notes.txt > docs/notes.txt" ;;
+  "ls ")        echo "ls docs | wc -l" ;;
+  "ls docs | wc") echo "ls docs | wc -l" ;;
+esac
+STUB
+chmod +x $T/bin/awa-client
+path=($T/bin $path); rehash
+AWA_MODEL_COMPLETE=1 AWA_COMPLETE_PAUSE=0
+GHOST_FLAG_HINTS=0           # hints would answer "curl " etc. first; these test the model
+cd $T/proj
+check "used when nothing else has an answer"         "echo hello world" "$(cmd_of "$(backend "echo hel")")"
+check "a guess with no flags has no description"     "" "$(desc_of "$(backend "echo hel")")"
+check "rejected: adds a URL"                         "" "$(backend "curl ")"
+check "rejected: adds user@host"                     "" "$(backend "ssh ")"
+check "rejected: adds an IP address"                 "" "$(backend "ping ")"
+check "rejected: adds a path that doesn't exist"     "" "$(backend "cat ")"
+check "kept: adds a path that exists"                "cat docs/notes.txt" "$(cmd_of "$(backend "cat docs/n")")"
+check "rejected: not a real command"                 "" "$(backend "zzz")"
+check "rejected: dangerous"                          "" "$(backend "rm ")"
+check "rejected: doesn't start with what was typed"  "" "$(backend "echo x")"
+check "rejected: adds a \$(...) substitution"       "" "$(backend "kill -9 ")"
+check "rejected: adds a > redirect"                  "" "$(backend "sort ")"
+check "rejected: adds a pipe"                        "" "$(backend "ls ")"
+check "kept: a pipe you typed yourself"              "ls docs | wc -l" "$(cmd_of "$(backend "ls docs | wc")")"
+if man -w tar &>/dev/null; then
+  check "its flags are explained" \
+        "-c, --create:" "$(desc_of "$(backend "tar ")" | tr "$GHOST_DESC_SEP" '\n' | head -1 | cut -d' ' -f1,2)"
+fi
+seed "git stash" 0 $T/proj
+check "your history comes before the model"          "git stash" "$(cmd_of "$(backend "git st")")"
+clear_history
+check "off switch (AWA_MODEL_COMPLETE=0)"            "" "$(AWA_MODEL_COMPLETE=0; backend "echo hel")"
+check "too short: not asked (AWA_COMPLETE_MINLEN)"   "" "$(AWA_COMPLETE_MINLEN=20; backend "echo hel")"
+cd $T/elsewhere
+AWA_MODEL_COMPLETE=0 GHOST_FLAG_HINTS=1
+path=(${path:#$T/bin}); rehash
 
 # --- tips for shell symbols (_ghost_symbol_tip) ------------------------------------
 section "symbol tips (_ghost_symbol_tip)"

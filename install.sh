@@ -10,7 +10,9 @@
 # What it changes, and nothing else:
 #   - builds awa-client with cargo        -> ~/.cargo/bin/awa-client
 #   - registers the model with Ollama     -> `ollama create awa-explain` (only if missing)
+#   - downloads the autocomplete model    -> `ollama pull qwen2.5-coder:0.5b-base` (asks; ~500 MB)
 #   - adds one marked block to ~/.zshrc   -> between "# >>> awa >>>" and "# <<< awa <<<"
+#   - checks the flag hint data (AWA code/data) -> offers to rebuild it if missing
 # It never installs system packages or uses sudo: for anything missing it
 # prints the command to run.
 
@@ -21,6 +23,7 @@ PLUGIN="$ROOT/AWA code/awa.plugin.zsh"
 CLIENT_DIR="$ROOT/awa-client"
 MODEL_DIR="$ROOT/senior_proj_model_train/ollama"
 MODEL=${AWA_MODEL:-awa-explain}
+COMPLETE_MODEL=${AWA_COMPLETE_MODEL:-qwen2.5-coder:0.5b-base}
 ZSHRC="${ZDOTDIR:-$HOME}/.zshrc"
 MARK_BEGIN="# >>> awa >>>"
 MARK_END="# <<< awa <<<"
@@ -32,7 +35,7 @@ for arg in "$@"; do
     --no-client)  DO_CLIENT=0 ;;
     --no-model)   DO_MODEL=0 ;;
     --uninstall)  UNINSTALL=1 ;;
-    -h|--help)    sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help)    sed -n '2,18p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "install.sh: unknown option: $arg (see --help)" >&2; exit 2 ;;
   esac
 done
@@ -144,6 +147,20 @@ if [[ -f $ZSHRC ]] && grep -q 'zsh-autosuggestions' "$ZSHRC"; then
   warn "turn it off, or try AWA alone with: \"$ROOT/AWA code/awa-shell\""
 fi
 
+# Flag hints ("# try -l: use a long listing format") need these two tables.
+HINTS_DIR="$ROOT/AWA code/data"
+hints_ok() { [[ -s "$HINTS_DIR/flag-hints.tsv" && -s "$HINTS_DIR/flag-pairs.tsv" ]]; }
+if hints_ok; then
+  ok "flag hint data ($(($(grep -vc '^#' "$HINTS_DIR/flag-hints.tsv"))) flags for $(grep -v '^#' "$HINTS_DIR/flag-hints.tsv" | cut -f1 | sort -u | wc -l | tr -d ' ') commands)"
+elif ! command -v python3 >/dev/null; then
+  bad "flag hint data is missing and python3 isn't installed to rebuild it: $(pkg_cmd python3)"
+elif ask "Flag hint data is missing. Rebuild it now (downloads ~4 MB)?"; then
+  if python3 -I "$HINTS_DIR/build_flag_hints.py" 2>/dev/null && hints_ok; then ok "rebuilt the flag hint data"
+  else bad "couldn't rebuild the flag hint data: run python3 \"$HINTS_DIR/build_flag_hints.py\" to see why"; fi
+else
+  bad "flag hint data is missing: AWA works, but without flag hints"
+fi
+
 # --- 2. awa-client -----------------------------------------------------------------
 step "2. awa-client (the Rust client Ctrl-X e uses to ask the model)"
 if (( ! DO_CLIENT )); then
@@ -185,6 +202,20 @@ else
     else
       bad "ollama create failed"
     fi
+  fi
+fi
+
+# The small general model that finishes commands when history has no answer.
+if (( DO_MODEL )) && command -v ollama >/dev/null && ollama list >/dev/null 2>&1; then
+  if ollama list 2>/dev/null | awk 'NR > 1 {print $1}' | grep -qxF "$COMPLETE_MODEL"; then
+    ok "$COMPLETE_MODEL (autocomplete) is already downloaded"
+  elif ask "Download $COMPLETE_MODEL for model autocomplete (~500 MB)?"; then
+    echo "  downloading $COMPLETE_MODEL..."
+    if ollama pull "$COMPLETE_MODEL" >/dev/null 2>&1; then ok "downloaded $COMPLETE_MODEL"
+    else bad "ollama pull $COMPLETE_MODEL failed"; fi
+  else
+    warn "skipped: suggestions will come from history and man pages only"
+    warn "(later: ollama pull $COMPLETE_MODEL)"
   fi
 fi
 

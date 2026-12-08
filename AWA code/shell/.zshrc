@@ -16,4 +16,8 @@ PROMPT='%F{cyan}awa%f %~ %# '
 typeset -U path                                # no duplicate entries
 [[ -d ~/.cargo/bin ]] && path=(~/.cargo/bin $path)
 
+# Flag hints ("# try -l ...") are always on in awa-shell, even if
+# GHOST_FLAG_HINTS=0 was set in the environment it was started from.
+GHOST_FLAG_HINTS=1
+
 source "$AWA_CODE/awa.plugin.zsh"
