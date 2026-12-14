@@ -1,0 +1,382 @@
+
+Documentation Feedback ~ Deliverable #5
+Software Design Document ~ Detailed Design
+CMSI 4071 Fall 2026
+==========================================
+
+DETAILED CSC AND CSU DESCRIPTIONS:
+   Strengths
+      Provides substantial implementation-oriented detail.
+      Clearly identifies CSUs.
+      Includes class and method descriptions.
+      Defines interfaces and data structures.
+      Distinguishes implemented and planned functionality.
+   Suggestions
+      Renumber Section 3 as Section 6.3.
+      Clarify the definition of a CSU.
+      Include more detailed behavioral specifications.
+      Provide complete algorithms for major processing operations.
+      Ensure that planned classes are not described as implemented.
+
+DETAILED CLASS DESCRIPTIONS:
+   Strengths
+      Comprehensive class inventory.
+      Includes fields, types, methods, and responsibilities.
+      Identifies source-module ownership.
+      Uses a consistent descriptive format.
+   Suggestions
+      Several entries describe functions as classes.
+      Distinguish classes, structures, modules, and functions.
+      Include preconditions and postconditions.
+      Define error and exceptional behavior.
+      Add state invariants where applicable.
+
+   6.3.1.1 FLAGEXPLANATION
+      Strengths
+         Simple, focused data structure.
+         Clear field definitions.
+         Appropriate rendering responsibility.
+      Suggestions
+         Define handling of missing descriptions.
+         Clarify formatting requirements.
+   6.3.1.2 DIRECTORYCONTEXT
+      Strengths
+         Clearly defines filesystem context.
+         Includes bounded collection size.
+         Addresses performance constraints.
+      Suggestions
+         Clarify how the 50 ms limit is enforced.
+         Define behavior for inaccessible directories.
+         Explain ordering and truncation rules.
+         Clarify how stale directory information is detected.
+   6.3.1.3 PARSEDCOMMAND
+      Strengths
+         Strong abstraction for command analysis.
+         Supports safety and template processing.
+         Includes structural equivalence.
+      Suggestions
+         Shell parsing is more complex than the description suggests.
+         Specify handling of quoting, pipelines, substitutions, redirection, and compound commands.
+         Clarify how dangerous operations embedded in compound commands are detected.
+         Define behavior when parsing fails.
+   6.3.1.4 SUGGESTIONREQUEST
+      Strengths
+         Clear request structure.
+         Includes request identifiers.
+         Supports both suggestion and explanation modes.
+         Includes filesystem and history context.
+      Suggestions
+         Define request-id generation.
+         Include protocol version information.
+         Clarify maximum field sizes.
+         Specify validation rules.
+   6.3.1.5 SUGGESTIONRESPONSE
+      Strengths
+         Clear response structure.
+         Includes explanation source.
+         Includes danger status.
+         Supports per-flag explanations.
+      Suggestions
+         Include the request identifier in the response.
+         Define error-result representation.
+         Clarify validation of model output.
+         Explain how source information affects display behavior.
+   6.3.1.6 TEMPLATERENDERER
+      Strengths
+         Good deterministic explanation strategy.
+         Clear separation from model inference.
+         Supports man-page-based explanations.
+      Suggestions
+         Define template-matching precedence.
+         Clarify handling of unknown flags.
+         Explain cache invalidation.
+         Specify behavior for conflicting flag descriptions.
+   6.3.1.7 HISTORYSTORE
+      Strengths
+         Strong persistence abstraction.
+         Includes useful query and mutation operations.
+         Good separation from other Client responsibilities.
+         Includes database timeout considerations.
+      Suggestions
+         Define transaction behavior.
+         Specify error-return types consistently.
+         Clarify concurrency assumptions.
+         Explain how history limits are enforced.
+         Define behavior when database initialization fails.
+   6.3.1.8 DATASETBUILDER
+      Strengths
+         Clearly defines training-data preparation.
+         Separates training and evaluation data.
+         Supports reproducibility.
+      Suggestions
+         Define preprocessing algorithms.
+         Clarify duplicate detection.
+         Specify validation rules for generated examples.
+         Explain how dataset leakage is prevented.
+   6.3.1.9 TRAINER
+      Strengths
+         Clear training responsibilities.
+         Includes configuration-driven experiments.
+         Supports consistent model comparisons.
+      Suggestions
+         Define failure recovery.
+         Clarify checkpoint handling.
+         Specify random-seed management.
+         Define model acceptance criteria.
+   6.3.1.10 MODELCOMPARISONAPP
+      Strengths
+         Useful evaluation interface.
+         Supports side-by-side comparison.
+         Clearly separates informal comparison from formal evaluation.
+      Suggestions
+         Define comparison criteria.
+         Clarify model-loading failures.
+         Explain how results are recorded.
+   6.3.1.11 MODELMERGER
+      Strengths
+         Clear model-export responsibility.
+         Appropriate separation from runtime.
+         Supports the selected deployment format.
+      Suggestions
+         Define artifact validation.
+         Include version metadata.
+         Specify failure and rollback behavior.
+   6.3.1.12 EVALUATIONHARNESS
+      Strengths
+         Important evaluation abstraction.
+         Supports held-out testing.
+         Includes structural command comparison.
+         Separates evaluation from training.
+      Suggestions
+         The component remains planned.
+         Define explanation-scoring methodology.
+         Specify normalization rules.
+         Include statistical reporting requirements.
+         Define acceptance thresholds.
+
+DETAILED INTERFACE DESCRIPTIONS:
+   6.3.2.1 ZLE WIDGET INTERFACE
+      Strengths
+         One of the strongest detailed-design sections.
+         Clearly identifies widgets and triggers.
+         Explains terminal-buffer ownership.
+         Includes ghost-text rendering mechanisms.
+      Suggestions
+         Specify widget registration and restoration.
+         Clarify interaction with existing user key bindings.
+         Define request-generation and cancellation behavior.
+         Include state transitions for dangerous-command confirmation.
+   6.3.2.2 SHELL TO CLIENT INTERFACE
+      Strengths
+         Clear command-line interface.
+         Includes arguments, output, and exit codes.
+         Distinguishes prototype and planned implementations.
+      Suggestions
+         Define complete output schemas.
+         Clarify handling of spaces and special characters.
+         Specify timeout and process-termination behavior.
+         Include protocol versioning.
+   6.3.2.3 SHELL TO MODEL SERVER INTERFACE
+      Strengths
+         Clearly identifies HTTP communication.
+         Includes request configuration.
+         Defines timeout behavior.
+         Maintains local-only communication.
+      Suggestions
+         Clarify error handling for malformed JSON.
+         Specify model-server connection failures.
+         Reconcile prototype and target timeout values.
+         Explain how cancelled requests are handled.
+   6.3.2.4 MODEL SERVER TO MODEL INTERFACE
+      Strengths
+         Clear model-loading configuration.
+         Includes deterministic generation settings.
+         Defines output limits.
+      Suggestions
+         Clarify model-version compatibility.
+         Explain handling of unsupported model formats.
+         Define model-load failure behavior.
+   6.3.2.5 CLIENT TO DATABASE INTERFACE
+      Strengths
+         Appropriate persistence abstraction.
+         Uses parameterized queries.
+         Clearly identifies data responsibilities.
+      Suggestions
+         Include explicit transaction contracts.
+         Define error handling.
+         Clarify concurrent access.
+         Explain database schema compatibility.
+   6.3.2.6 TRAINING TO RUNTIME INTERFACE
+      Strengths
+         Excellent separation of concerns.
+         Clear artifact-based integration.
+         Supports independent development.
+      Suggestions
+         Include artifact checksums and version metadata.
+         Define compatibility validation.
+         Specify model replacement and rollback procedures.
+
+DETAILED DATA STRUCTURE DESCRIPTIONS:
+   Strengths
+      Comprehensive data-format coverage.
+      Includes JSON, database, configuration, and safety structures.
+      Provides concrete examples.
+      Maintains consistency with the architecture.
+   Suggestions
+      Include a consolidated data dictionary.
+      Define required and optional fields.
+      Include version identifiers.
+      Specify validation and size limits.
+   6.3.3.1 MODEL REQUEST AND REPLY
+      Strengths
+         Excellent concrete JSON examples.
+         Clear prompt structure.
+         Includes generation parameters.
+         Strong connection to training format.
+      Suggestions
+         Include request identifiers.
+         Define response validation.
+         Clarify malformed-response handling.
+         Include protocol versioning.
+   6.3.3.2 SAVED EXPLANATION ROW
+      Strengths
+         Clear persistence structure.
+         Supports explanation caching.
+         Includes danger classification.
+      Suggestions
+         Clarify the relationship between saved and rejected states.
+         Define cache replacement behavior.
+         Specify timestamp handling.
+   6.3.3.3 RESULT AND DISPLAY FORMATS
+      Strengths
+         Clear output formatting.
+         Distinguishes sources.
+         Includes warning and error presentation.
+      Suggestions
+         Define escaping rules for special characters.
+         Clarify handling of multiline model output.
+         Specify maximum display lengths.
+         Include request identifiers where necessary.
+   6.3.3.4 TRAINING EXAMPLE
+      Strengths
+         Clear prompt/completion format.
+         Supports reproducible training.
+         Matches runtime prompt construction.
+      Suggestions
+         Define validation rules.
+         Clarify handling of malformed examples.
+         Include dataset-version information.
+   6.3.3.5 EXPERIMENT CONFIGURATION
+      Strengths
+         Comprehensive configuration example.
+         Supports reproducibility.
+         Clearly identifies model and training parameters.
+      Suggestions
+         Include configuration validation.
+         Clarify unsupported model handling.
+         Define output artifact naming conventions.
+   6.3.3.6 DANGER RULE TABLE
+      Strengths
+         Clearly identifies dangerous-command categories.
+         Uses deterministic detection rather than relying on the model.
+         Supports safety requirements.
+      Suggestions
+         This is a critical area requiring stronger design.
+         Simple glob matching can miss dangerous command variants.
+         Define parsing and normalization rules formally.
+         Include pipelines, substitutions, and compound commands.
+         Specify precedence among overlapping rules.
+         Define conservative behavior when parsing fails.
+         Include comprehensive safety test cases.
+
+DETAILED DESIGN DIAGRAMS:
+   Strengths
+      Includes package and class diagrams.
+      Diagrams correspond to the detailed descriptions.
+      Shows important module dependencies.
+      Includes training and runtime components.
+   Suggestions
+      The diagram set is incomplete for detailed design.
+      Add sequence diagrams.
+      Add state diagrams for suggestion and confirmation lifecycles.
+      Add activity diagrams for error and cancellation paths.
+      Include explicit interface contracts in diagrams.
+   PACKAGE DIAGRAM
+      Strengths
+         Clearly shows source-module organization.
+         Distinguishes shell, Client, inference, and training.
+         Supports architectural decomposition.
+      Suggestions
+         Distinguish implemented and planned modules visually.
+         Clarify dependency direction.
+         Label interfaces consistently.
+   CLASS DIAGRAM
+      Strengths
+         Includes major classes and structures.
+         Shows fields and methods.
+         Supports understanding of component relationships.
+      Suggestions
+         Clarify which entries are actual classes versus functions.
+         Include multiplicities where appropriate.
+         Add visibility and type information consistently.
+         Show interface realizations explicitly.
+
+DATABASE DESIGN AND DESCRIPTION:
+   Not done.  Freebie.
+
+
+----------------------------------------------
+OVERALL ASSESSMENT:
+   Category                          Points
+   CSC/CSU Descriptions:                2 of  2
+   Class Descriptions:                2.4 of  3
+   Interface Descriptions:              3 of  3
+   Data structure Descriptions:         1 of  1
+   Design diagrams:                     3 of  4
+   Database design/descriptions:        2 of  2
+                                     ===========
+   Subtotal                          13.4 of 15
+   ------------------------------------------------------
+   Total Percentage:  13.4/15 = 95% which is a B-plus
+
+OVERALL ASSESSMENT
+
+Overall Rating: Good Architectural SDD and Developing Detailed SDD
+
+The SDD demonstrates substantial improvement in architectural organization,
+requirements traceability, interface definition, and detailed software
+design.  It presents a coherent local-first architecture for terminal
+autocomplete and command explanation, with well-defined responsibilities
+for shell integration, request processing, inference, and model training.
+
+The strongest aspects of the overall document are the measurable system
+objectives, component responsibility descriptions, interface contracts,
+detailed data structures, and database design.  The document also makes a
+commendable effort to distinguish implemented functionality from planned
+functionality.
+
+The principal document weaknesses are inconsistencies between the
+architectural and detailed-design sections, incomplete specification of
+several important algorithms, ambiguity concerning component ownership,
+and insufficient treatment of concurrency, cancellation, and safety
+guarantees.
+
+Overall, the architectural design is stronger than the detailed design.
+The detailed design provides useful class and interface specifications but
+does not consistently provide enough behavioral detail to support
+implementation without additional design decisions.
+
+The document demonstrates meaningful architectural improvement, especially
+in system objectives, interface descriptions, component decomposition,
+privacy design, and model lifecycle management.
+
+The detailed design contains useful implementation-oriented specifications,
+but several important behaviors remain insufficiently defined.  The most
+significant issues concern asynchronous request management,
+dangerous-command detection, TAS/TTS synchronization, database persistence
+rules, and planned-versus-implemented functionality.
+
+Highest-Priority Improvements
+
+Overall, this is a good senior capstone SDD with several strong sections and
+clear potential for improvement.
