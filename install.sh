@@ -190,18 +190,13 @@ elif ! ollama list >/dev/null 2>&1; then
 elif ollama list 2>/dev/null | awk 'NR > 1 {print $1}' | grep -qE "^$MODEL(:latest)?\$"; then
   ok "$MODEL is already registered"
 else
-  gguf="$MODEL_DIR/awa-explain.gguf"
-  if [[ ! -f $gguf ]]; then
-    bad "model file missing: $gguf"
-  elif head -c 40 "$gguf" | grep -q 'git-lfs'; then
-    bad "the model file is only a Git LFS pointer: run \`git lfs pull\` in $ROOT, then run this again"
+  # Download the fine-tuned model from ollama.com and give it the name AWA uses.
+  src=slange3/awa-0.5b
+  echo "  downloading $src (~0.5 GB)..."
+  if ollama pull "$src" >/dev/null 2>&1 && ollama cp "$src" "$MODEL" >/dev/null 2>&1; then
+    ok "downloaded $src as $MODEL"
   else
-    echo "  registering $MODEL with Ollama (copies ~1.6 GB)..."
-    if (cd "$MODEL_DIR" && ollama create "$MODEL" -f Modelfile >/dev/null); then
-      ok "registered $MODEL"
-    else
-      bad "ollama create failed"
-    fi
+    bad "couldn't download $src: check your internet connection, then run this again"
   fi
 fi
 
