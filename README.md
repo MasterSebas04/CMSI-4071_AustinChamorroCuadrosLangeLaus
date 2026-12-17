@@ -279,7 +279,7 @@ Type a command and press `Ctrl` + `X`, then `e`. The command does not run. The l
   ```
 
 
-- Saved explanations are cleared automatically when you switch to a different model with `AWA_MODEL`.
+- Saved explanations are cleared automatically when a new terminal starts with a different `AWA_MODEL`.
 
 
 ### Destructive commands
@@ -298,7 +298,7 @@ Run it? [y/N]
 Press `y` to run it. Any other key leaves the command on the line (`AWA: not run`) so you can change it.
 
 
-The rules cover forms of `rm -rf` and `rm -r`, `dd if=`, `mkfs`, writing to `/dev/sd*`, `chmod -R 777`, `git reset --hard`, forced `git push`, `shutdown`, `reboot`, `-delete`, fork bombs, `shred`, `wipefs` and `kill -9 -1`. Explaining such a command with `Ctrl` + `X`, `e` or `awa-explain` also shows `!! DESTRUCTIVE !!`. Ghost text never suggests a command that matches these rules.
+The rules cover forms of `rm -rf` and `rm -r`, `dd if=`, `mkfs`, writing to `/dev/sd*`, `chmod -R 777`, `git reset --hard`, forced `git push`, `shutdown`, `reboot`, `-delete`, fork bombs, `shred`, `wipefs` and `kill -9 -1`. Explaining such a command with `Ctrl` + `X`, `e` or `awa-explain` also shows `!! DESTRUCTIVE !!`. The autocomplete model and flag hints never suggest a command that matches these rules. History can still suggest one you have run before, but pressing `Enter` on it asks first.
 
 
 ### Ghost text suggestions
