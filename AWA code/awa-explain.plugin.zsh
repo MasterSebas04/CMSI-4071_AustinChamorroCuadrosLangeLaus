@@ -51,13 +51,14 @@ typeset -gA AWA_SIMPLE=(
 
 # --- danger rules (SRS 2.2.1.3.1) ------------------------------------------------
 # Warnings are rules here, not something the model learns. * matches anything.
+# Write them the way _awa_is_destructive tidies a command: it turns ":(){" into ": () {".
 typeset -ga AWA_DANGER_PATTERNS=(
   '*rm -rf*' '*rm -fr*' '*rm -Rf*' '*rm -r *'
   '*dd if=*' '*mkfs*' '*> /dev/sd*'
   '*chmod -R 777*'
-  '*git reset --hard*' '*git push --force*' '*git push -f*'
+  '*git reset --hard*' '*git push* --force*' '*git push* -f*'     # the flag can come after the branch
   '*shutdown*' '*reboot*'
-  '*-delete*' '*:\(\)*' '*shred *' '*wipefs*' '*kill -9 -1*'
+  '*-delete*' '*: \(\)*' '*shred *' '*wipefs*' '*kill -9 -1*'
 )
 
 _awa_is_destructive() {

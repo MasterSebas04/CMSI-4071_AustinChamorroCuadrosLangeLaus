@@ -23,7 +23,7 @@ from awa_model.format import FEW_SHOT
 def load_test(config, limit=None, test_path=None):
     """The test examples, or a fixed random sample of `limit` of them (same sample every time).
     test_path picks a different file than the config's test set."""
-    path = test_path or config["data"].get("test", "data/test.jsonl")
+    path = test_path or config["data"].get("test", "data/nl2bash_original/test.jsonl")
     if not Path(path).exists():
         raise FileNotFoundError(f"{path} not found. Run build_dataset.py first, "
                                 "from senior_proj_model_train/.")
