@@ -188,11 +188,11 @@ fn ollama_not_running_is_a_connect_error() {
 
 #[test]
 fn wrong_arguments_show_the_usage() {
-    for args in [&[][..], &["explain"][..], &["complete", "ls"][..], &["--help"][..]] {
+    for args in [&[][..], &["explain"][..], &["complete"][..], &["--help"][..]] {
         let output = awa_client(args, None, None);
         assert_eq!(output.status.code(), Some(2), "{args:?}");
         assert_eq!(stdout(&output), "");
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert_eq!(stderr, "usage: awa-client explain '<command>'\n");
+        assert_eq!(stderr, "usage: awa-client explain '<command>' or awa-client complete '<typed>'\n");
     }
 }
