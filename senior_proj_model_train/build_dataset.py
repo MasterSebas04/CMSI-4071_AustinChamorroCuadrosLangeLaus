@@ -23,7 +23,8 @@ def save_jsonl(df, path):
             f.write(json.dumps(example) + "\n")
 
 
-os.makedirs("data", exist_ok=True)
-save_jsonl(train_df, "data/train.jsonl")
-save_jsonl(validation_df, "data/validation.jsonl")
-save_jsonl(test_df, "data/test.jsonl")          # only for scripts/evaluate.py, never for training
+OUT = "data/nl2bash_original"          # where configs/defaults.yaml looks for it
+os.makedirs(OUT, exist_ok=True)
+save_jsonl(train_df, f"{OUT}/train.jsonl")
+save_jsonl(validation_df, f"{OUT}/validation.jsonl")
+save_jsonl(test_df, f"{OUT}/test.jsonl")          # only for scripts/evaluate.py, never for training

@@ -9,8 +9,8 @@ name: qwen3.5-2b-lora
 model: Qwen/Qwen3.5-2B-Base
 
 data:
-  train: data/train.jsonl
-  validation: data/validation.jsonl
+  train: data/nl2bash_original/train.jsonl
+  validation: data/nl2bash_original/validation.jsonl
 
 lora:
   rank: 16
