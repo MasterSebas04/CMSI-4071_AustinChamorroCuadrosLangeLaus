@@ -12,10 +12,9 @@ CMSI 4071 Senior Project, Loyola Marymount University
 
 - [Project proposal](https://docs.google.com/document/d/1DdVG6Nq5oLvHZQkKfvqsGj2Lfgsj404M66AkqcvLGTo/edit?usp=sharing)
 - [Project proposal slides](https://docs.google.com/presentation/d/1LLJrP2mADi2s2IKxkOYhl3-_dIX9ceTtPm_XuVGCuYU/edit?usp=sharing)
-- [Software Requirements Specification](documents/UPDATED%20%20SRS%20AWA%20Software%20Requirements%20Specification.pdf)
-- [Software Development Plan](documents/AWA%20Software%20Development%20Plan%20%28SDP%29.pdf)
-- [Software Design Description](documents/Updated_AWA_Software_Design_Description_SDD.pdf)
-- [Architecture report](documents/Architecture%20Report%20SDD%20.pdf)
+- [Software Requirements Specification](documents/FINAL_SRS_AWA_Software_Requirements_Specification.pdf)
+- [Software Development Plan](documents/FINAL_AWA_Software_Development_Plan_(SDP).pdf)
+- [Software Design Description](documents/FINAL%20AWA_Software_Design_Description_SDD.pdf)
 
 
 
