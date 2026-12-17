@@ -446,6 +446,27 @@ Who to contact:
 - Nicolas Laus (nlaus@lion.lmu.edu)
 
 
+## Tests
+
+Run everything from the project folder:
+
+```sh
+./run_tests.sh
+```
+
+Or only some parts, for example `./run_tests.sh zsh rust`. None of the tests need Ollama, the model or a GPU, and they never touch your real AWA history.
+
+| Part | Where | Needs |
+|---|---|---|
+| `zsh` | `AWA code/tests/` | zsh and sqlite3. For one file: `zsh "AWA code/tests/run.zsh" explain` |
+| `rust` | `awa-client/tests/` | Rust |
+| `python` | `senior_proj_model_train/tests/` | In a virtual environment (`python3 -m venv .venv && source .venv/bin/activate`): `pip install -r senior_proj_model_train/requirements-test.txt` |
+| `website` | `website/tests/` | Node 20 or later |
+
+A part whose tools are missing is skipped, and the summary at the end says so. "Known bugs" (zsh) and "xfailed" (Python) are tests for bugs that aren't fixed yet, and don't count as failures.
+
+`test_suggestions.zsh` and `test_terminal.zsh` expect Linux: on macOS many of their checks fail, because its manual pages are worded differently and its terminals behave differently. `test_flags.zsh` and `test_ghost.zsh` test the same features on both.
+
 ## How it works
 
 ```text

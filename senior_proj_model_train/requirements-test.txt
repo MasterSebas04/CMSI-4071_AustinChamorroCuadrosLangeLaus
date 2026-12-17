@@ -1,0 +1,7 @@
+# Only what the tests need:  pip install -r requirements-test.txt && pytest
+# torch, transformers and the other big packages are replaced by fakes, so no GPU,
+# model download or requirements.txt install is needed.
+pytest
+PyYAML
+numpy
+matplotlib
